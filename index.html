@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Registro de Ventas — Joyería</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>💎 Registro de Ventas 💎</h1>
+    <div class="header-actions">
+      <button type="button" id="save-backup-btn" class="btn btn-header">💾 Guardar respaldo (.json)</button>
+      <label for="import-file-input" class="btn btn-header file-label">📂 Importar respaldo (.json)</label>
+      <input type="file" id="import-file-input" accept="application/json" class="hidden" />
+      <button type="button" id="open-trash-btn" class="btn btn-header">🗑️ Papelera<span id="trash-count-badge"></span></button>
+    </div>
+  </header>
+
+  <div class="global-search-wrap">
+    <input type="text" id="global-search-input" placeholder="🔍 Buscar cliente (ventas y deudas)..." />
+  </div>
+
+  <nav class="tabs" id="tabs">
+    <button type="button" class="tab-btn active" id="tab-ventas-btn" data-tab="ventas">Ventas</button>
+    <button type="button" class="tab-btn" id="tab-abonos-btn" data-tab="abonos">Abonos</button>
+    <button type="button" class="tab-btn" id="tab-inventario-btn" data-tab="inventario">Inventario</button>
+    <button type="button" class="tab-btn" id="tab-estadisticas-btn" data-tab="estadisticas">Estadísticas</button>
+  </nav>
+
+  <main class="container">
+    <section id="search-results" class="hidden">
+      <div id="search-results-list"></div>
+      <p id="search-results-empty" class="empty-state hidden">No se encontraron clientes con ese nombre.</p>
+    </section>
+
+
+    <!-- ===================== TAB: VENTAS ===================== -->
+    <section id="tab-ventas" class="tab-panel">
+      <section class="summary-cards">
+        <div class="card">
+          <span class="card-label" id="ventas-total-label">Total vendido</span>
+          <span class="card-value" id="total-vendido">$0</span>
+          <span class="card-sublabel" id="ventas-type-breakdown"></span>
+        </div>
+        <div class="card">
+          <span class="card-label" id="ventas-count-label">Ventas registradas</span>
+          <span class="card-value" id="total-ventas">0</span>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <h2 id="form-title">Agregar venta</h2>
+        <form id="sale-form" novalidate>
+          <input type="hidden" id="sale-id" />
+
+          <div class="field sale-type-field">
+            <label>Tipo de venta</label>
+            <div class="radio-group">
+              <label class="radio-option">
+                <input type="radio" name="sale-type" value="contado" checked />
+                De contado
+              </label>
+              <label class="radio-option">
+                <input type="radio" name="sale-type" value="cuotas" />
+                En cuotas
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Artículos vendidos</label>
+            <div id="sale-items-list"></div>
+            <button type="button" id="add-sale-item-btn" class="btn btn-outline btn-small">➕ Agregar otro artículo</button>
+            <div class="sale-items-total">
+              <span>Valor total de la venta</span>
+              <span id="sale-items-total-value">$0</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="sale-date">Fecha de la venta</label>
+            <input type="date" id="sale-date" required />
+            <span class="error-msg" id="error-sale-date"></span>
+          </div>
+
+          <div class="field hidden" id="sale-installments-field">
+            <label for="sale-installments-count">Cantidad de cuotas</label>
+            <input type="number" id="sale-installments-count" placeholder="Ej: 3" min="1" step="1" />
+            <span class="error-msg" id="error-sale-installments-count"></span>
+          </div>
+
+          <div class="field hidden" id="sale-agreed-date-field">
+            <label for="sale-agreed-date">Fecha de pago pactada <span class="label-hint">(opcional)</span></label>
+            <input type="date" id="sale-agreed-date" />
+          </div>
+
+          <div class="field">
+            <label for="buyer-name">Vendido a</label>
+            <input type="text" id="buyer-name" list="known-names-list" placeholder="Ej: María Pérez" required />
+            <span class="error-msg" id="error-buyer-name"></span>
+          </div>
+
+          <div class="field">
+            <label for="sale-payment-method">Método de pago <span class="label-hint">(opcional)</span></label>
+            <select id="sale-payment-method">
+              <option value="">Sin especificar</option>
+              <option value="efectivo">Efectivo</option>
+              <option value="transferencia">Transferencia</option>
+            </select>
+          </div>
+
+          <div class="field photo-field" id="sale-photo-field">
+            <label>Foto de la venta <span class="label-hint">(opcional)</span></label>
+            <div class="photo-buttons">
+              <label class="btn btn-outline file-label">
+                📷 Tomar foto
+                <input type="file" id="photo-capture-input" accept="image/*" capture="environment" class="hidden" />
+              </label>
+              <label class="btn btn-outline file-label">
+                🖼️ Subir foto
+                <input type="file" id="photo-upload-input" accept="image/*" class="hidden" />
+              </label>
+            </div>
+            <div id="photo-preview-wrap" class="photo-preview-wrap hidden">
+              <img id="photo-preview" class="photo-preview" alt="Vista previa de la joya" />
+              <button type="button" id="remove-photo-btn" class="btn btn-secondary btn-small">Quitar foto</button>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="submit-btn" class="btn btn-primary">Agregar venta</button>
+            <button type="button" id="cancel-edit-btn" class="btn btn-secondary hidden">Cancelar</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="table-section">
+        <div class="table-header">
+          <h2>Ventas registradas por mes</h2>
+          <div class="table-actions">
+            <button type="button" id="informe-mes-btn" class="btn btn-outline">📊 Informe del mes</button>
+            <button type="button" id="export-csv-btn" class="btn btn-outline">Exportar Excel (.csv)</button>
+          </div>
+        </div>
+
+        <div class="ventas-filters">
+          <select id="ventas-filter-saletype">
+            <option value="">Todos los tipos de venta</option>
+            <option value="contado">De contado</option>
+            <option value="cuotas">En cuotas</option>
+          </select>
+          <select id="ventas-filter-method">
+            <option value="">Todos los métodos</option>
+            <option value="efectivo">Efectivo</option>
+            <option value="transferencia">Transferencia</option>
+            <option value="sin_especificar">Sin especificar</option>
+          </select>
+        </div>
+        <div id="ventas-months-wrapper"></div>
+        <p id="empty-state" class="empty-state hidden">Aún no hay ventas registradas. ¡Agrega la primera arriba! 👆</p>
+      </section>
+    </section>
+
+    <!-- ===================== TAB: ABONOS ===================== -->
+    <section id="tab-abonos" class="tab-panel hidden">
+      <section class="summary-cards">
+        <div class="card">
+          <span class="card-label">Total en cuotas</span>
+          <span class="card-value" id="total-cuotas-valor">$0</span>
+        </div>
+        <div class="card">
+          <span class="card-label">Por cobrar</span>
+          <span class="card-value" id="total-cuotas-pendiente">$0</span>
+        </div>
+        <div class="card">
+          <span class="card-label">Total abonado</span>
+          <span class="card-value" id="total-abonado">$0</span>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <h2 id="form-title-abono">Registrar abono</h2>
+        <form id="abono-form" novalidate>
+          <input type="hidden" id="abono-id" />
+
+          <div class="field">
+            <label for="abono-client-name">Cliente</label>
+            <input type="text" id="abono-client-name" list="known-names-list" placeholder="Ej: Camila Rojas" required />
+            <span class="error-msg" id="error-abono-client-name"></span>
+          </div>
+
+          <div class="field">
+            <label for="abono-amount">Monto del abono</label>
+            <input type="number" id="abono-amount" placeholder="Ej: 15000" min="0" step="1" required />
+            <span class="error-msg" id="error-abono-amount"></span>
+          </div>
+
+          <div class="field">
+            <label for="abono-date">Fecha del abono</label>
+            <input type="date" id="abono-date" required />
+            <span class="error-msg" id="error-abono-date"></span>
+          </div>
+
+          <div class="field">
+            <label for="abono-note">Nota <span class="label-hint">(opcional)</span></label>
+            <input type="text" id="abono-note" placeholder="Ej: Abono parcial en efectivo" />
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="submit-abono-btn" class="btn btn-primary">Registrar abono</button>
+            <button type="button" id="cancel-edit-abono-btn" class="btn btn-secondary hidden">Cancelar</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="table-section">
+        <div class="table-header">
+          <h2>Deudas y abonos por cliente</h2>
+          <div class="table-actions">
+            <button type="button" id="export-abonos-csv-btn" class="btn btn-outline">Exportar Excel (.csv)</button>
+          </div>
+        </div>
+
+        <p id="abonos-empty-state" class="empty-state hidden">Aún no hay ventas en cuotas registradas.</p>
+
+        <div id="abonos-debt-section" class="cuota-section hidden">
+          <h3 class="cuota-section-title">🔴 Con deuda pendiente</h3>
+          <div id="abonos-debt-list"></div>
+        </div>
+
+        <div id="abonos-paid-section" class="cuota-section hidden">
+          <h3 class="cuota-section-title">✅ Cuentas al día</h3>
+          <div id="abonos-paid-list"></div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ===================== TAB: INVENTARIO ===================== -->
+    <section id="tab-inventario" class="tab-panel hidden">
+      <nav class="inv-store-tabs" id="inv-store-tabs">
+        <button type="button" class="inv-store-btn active" id="inv-store-nancy-btn" data-store="nancy">Inventario Nancy</button>
+        <button type="button" class="inv-store-btn" id="inv-store-rosa-btn" data-store="rosa">Inventario Sra Rosa</button>
+      </nav>
+
+      <section class="form-section">
+        <h2 id="form-title-inv">Agregar artículo al inventario</h2>
+        <form id="inv-form" novalidate>
+          <input type="hidden" id="inv-id" />
+
+          <div class="field">
+            <label for="inv-category">Tipo de joya</label>
+            <select id="inv-category"></select>
+          </div>
+
+          <div class="field hidden" id="inv-category-other-field">
+            <label for="inv-category-other">Especifica el tipo de joya</label>
+            <input type="text" id="inv-category-other" placeholder="Ej: Broche" />
+            <span class="error-msg" id="error-inv-category-other"></span>
+          </div>
+
+          <div class="field">
+            <label for="inv-modelo">Modelo</label>
+            <input type="text" id="inv-modelo" placeholder="Ej: Pulsera cadena fina" required />
+            <span class="error-msg" id="error-inv-modelo"></span>
+          </div>
+
+          <div class="field">
+            <label for="inv-purchase">Valor de compra</label>
+            <input type="number" id="inv-purchase" placeholder="Ej: 8000" min="0" step="1" required />
+            <span class="error-msg" id="error-inv-purchase"></span>
+          </div>
+
+          <div class="field">
+            <label for="inv-sale">Valor de venta</label>
+            <input type="number" id="inv-sale" placeholder="Ej: 20000" min="0" step="1" required />
+            <span class="error-msg" id="error-inv-sale"></span>
+          </div>
+
+          <div class="field">
+            <label for="inv-stock">Stock <span class="label-hint">(unidades disponibles)</span></label>
+            <input type="number" id="inv-stock" placeholder="Ej: 3" min="0" step="1" required />
+            <span class="error-msg" id="error-inv-stock"></span>
+          </div>
+
+          <div class="field photo-field">
+            <label>Foto del artículo</label>
+            <div class="photo-buttons">
+              <label class="btn btn-outline file-label">
+                📷 Tomar foto
+                <input type="file" id="inv-photo-capture-input" accept="image/*" capture="environment" class="hidden" />
+              </label>
+              <label class="btn btn-outline file-label">
+                🖼️ Subir foto
+                <input type="file" id="inv-photo-upload-input" accept="image/*" class="hidden" />
+              </label>
+            </div>
+            <div id="inv-photo-preview-wrap" class="photo-preview-wrap hidden">
+              <img id="inv-photo-preview" class="photo-preview" alt="Vista previa del artículo" />
+              <button type="button" id="inv-remove-photo-btn" class="btn btn-secondary btn-small">Quitar foto</button>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="submit-inv-btn" class="btn btn-primary">Agregar al inventario</button>
+            <button type="button" id="cancel-edit-inv-btn" class="btn btn-secondary hidden">Cancelar</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="table-section">
+        <div class="table-header">
+          <h2 id="inv-table-title">Inventario Nancy</h2>
+          <div class="table-actions">
+            <button type="button" id="export-inv-csv-btn" class="btn btn-outline">Exportar Excel (.csv)</button>
+          </div>
+        </div>
+
+        <div class="inv-filter-field">
+          <input type="text" id="inv-filter-input" placeholder="🔍 Buscar artículo en el inventario..." />
+        </div>
+
+        <p id="inv-empty-state" class="empty-state hidden">Aún no hay artículos en este inventario. ¡Agrega el primero arriba! 👆</p>
+
+        <div id="inv-stock-section" class="cuota-section hidden">
+          <div class="section-head">
+            <h3 class="cuota-section-title">📦 No vendidos</h3>
+            <span class="section-total">
+              <span class="section-total-label">Valor de venta</span>
+              <span class="section-total-value" id="inv-stock-total">$0</span>
+            </span>
+          </div>
+          <div id="inv-stock-list"></div>
+          <p id="inv-stock-empty" class="cuota-section-empty hidden">Ningún artículo coincide con la búsqueda.</p>
+        </div>
+
+        <div id="inv-sold-section" class="cuota-section hidden">
+          <div class="section-head">
+            <h3 class="cuota-section-title">✅ Vendidos</h3>
+            <span class="section-total">
+              <span class="section-total-label">Total vendido</span>
+              <span class="section-total-value" id="inv-sold-total">$0</span>
+            </span>
+          </div>
+          <div id="inv-sold-list"></div>
+          <p id="inv-sold-empty" class="cuota-section-empty hidden">Ningún artículo coincide con la búsqueda.</p>
+        </div>
+
+        <div class="reset-section">
+          <button type="button" id="reset-libro-btn" class="btn btn-danger reset-libro-btn">⚠️ Cerrar libro y empezar nuevo</button>
+          <p class="reset-hint">Descarga el respaldo automáticamente y borra el historial cerrado, dejando solo las deudas pendientes y el stock disponible.</p>
+        </div>
+      </section>
+    </section>
+
+    <!-- ===================== TAB: ESTADÍSTICAS ===================== -->
+    <section id="tab-estadisticas" class="tab-panel hidden">
+      <div class="estad-period-field">
+        <label for="estad-period-select">Periodo</label>
+        <select id="estad-period-select"></select>
+      </div>
+
+      <section class="summary-cards">
+        <div class="card">
+          <span class="card-label">Total vendido</span>
+          <span class="card-value" id="estad-total-vendido">$0</span>
+        </div>
+        <div class="card">
+          <span class="card-label">Ventas registradas</span>
+          <span class="card-value" id="estad-total-ventas">0</span>
+        </div>
+        <div class="card">
+          <span class="card-label">Ticket promedio</span>
+          <span class="card-value" id="estad-ticket-promedio">$0</span>
+          <span class="card-sublabel" id="estad-tipo-breakdown"></span>
+        </div>
+      </section>
+
+      <section class="table-section">
+        <div class="table-header">
+          <h2>Joyas más vendidas</h2>
+        </div>
+        <div id="estad-tipos-wrapper"></div>
+        <p id="estad-empty-state" class="empty-state hidden">No hay ventas registradas en este periodo.</p>
+      </section>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <div id="confirm-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <p id="confirm-message">¿Mover este registro a la papelera?</p>
+      <div class="modal-actions">
+        <button id="confirm-cancel-btn" class="btn btn-secondary">Cancelar</button>
+        <button id="confirm-delete-btn" class="btn btn-danger">Mover a papelera</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="photo-lightbox" class="modal-overlay hidden">
+    <div class="lightbox-content">
+      <img id="photo-lightbox-img" src="" alt="Foto de la joya" />
+      <button type="button" id="photo-lightbox-close" class="btn btn-secondary">Cerrar</button>
+    </div>
+  </div>
+
+  <div id="trash-modal" class="modal-overlay hidden">
+    <div class="modal trash-modal">
+      <div class="trash-modal-header">
+        <h3>Papelera</h3>
+        <button type="button" id="empty-trash-btn" class="btn btn-danger btn-small">Vaciar papelera</button>
+      </div>
+      <div id="trash-list"></div>
+      <p id="trash-empty-state" class="empty-state hidden">La papelera está vacía.</p>
+      <div class="modal-actions">
+        <button type="button" id="close-trash-btn" class="btn btn-secondary">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Informe mensual -->
+  <div id="informe-modal" class="modal-overlay hidden">
+    <div class="modal informe-modal">
+      <h3 id="informe-title">Informe del mes</h3>
+      <div id="informe-content"></div>
+      <div class="modal-actions">
+        <button type="button" id="print-informe-btn" class="btn btn-outline">🖨️ Imprimir</button>
+        <button type="button" id="close-informe-btn" class="btn btn-secondary">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmación antes de importar -->
+  <div id="import-confirm-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <p id="import-confirm-message"></p>
+      <div class="modal-actions">
+        <button id="import-confirm-cancel-btn" class="btn btn-secondary">Cancelar</button>
+        <button id="import-confirm-ok-btn" class="btn btn-primary">Importar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmación cerrar libro -->
+  <div id="reset-confirm-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <h3 class="reset-confirm-title">⚠️ Cerrar libro</h3>
+      <p id="reset-confirm-message"></p>
+      <p class="reset-confirm-hint">El respaldo JSON se descargará automáticamente antes de limpiar los datos.</p>
+      <div class="modal-actions">
+        <button id="reset-confirm-cancel-btn" class="btn btn-secondary">Cancelar</button>
+        <button id="reset-confirm-ok-btn" class="btn btn-danger">Cerrar libro y limpiar</button>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="known-names-list"></datalist>
+
+  <script src="app.js"></script>
+</body>
+</html>
