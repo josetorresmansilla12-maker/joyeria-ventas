@@ -85,6 +85,22 @@
     URL.revokeObjectURL(url);
   }
 
+  function downloadDataUrl(filename, dataUrl) {
+    var a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  function slugifyFilename(text) {
+    return String(text || "joya")
+      .normalize("NFD").replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-zA-Z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "") || "joya";
+  }
+
   // ---------- Storage ----------
 
   function loadFromStorage(key) {
@@ -775,9 +791,12 @@
   var photoLightbox = document.getElementById("photo-lightbox");
   var photoLightboxImg = document.getElementById("photo-lightbox-img");
   var photoLightboxClose = document.getElementById("photo-lightbox-close");
+  var photoLightboxDownload = document.getElementById("photo-lightbox-download");
+  var currentLightboxLabel = "joya";
 
-  function openLightbox(dataUrl) {
+  function openLightbox(dataUrl, label) {
     photoLightboxImg.src = dataUrl;
+    currentLightboxLabel = label || "joya";
     photoLightbox.classList.remove("hidden");
   }
   function closeLightbox() {
@@ -785,6 +804,9 @@
     photoLightboxImg.src = "";
   }
   photoLightboxClose.addEventListener("click", closeLightbox);
+  photoLightboxDownload.addEventListener("click", function () {
+    if (photoLightboxImg.src.indexOf("data:") === 0) downloadDataUrl(slugifyFilename(currentLightboxLabel) + ".jpg", photoLightboxImg.src);
+  });
   photoLightbox.addEventListener("click", function (e) {
     if (e.target === photoLightbox) closeLightbox();
   });
@@ -1659,7 +1681,8 @@
       img.className = "thumb";
       img.alt = "Foto de la venta";
       img.addEventListener("click", function () {
-        openLightbox(photo);
+        var label = items.length > 0 ? categoryLabel(items[0]) + (items[0].modelo ? " - " + items[0].modelo : "") : "venta";
+        openLightbox(photo, label);
       });
       tdPhoto.appendChild(img);
     } else {
@@ -2030,6 +2053,18 @@
     return card;
   }
 
+  // Fecha relevante para agrupar a un cliente al día por mes: la de su último
+  // abono (el que lo puso al día), o si no tiene abonos, la de su última venta.
+  function clientRelevantDate(debt) {
+    var dates = [];
+    debt.abonos.forEach(function (a) { if (a.date) dates.push(a.date); });
+    if (dates.length === 0) {
+      debt.ventas.forEach(function (v) { if (v.saleDate) dates.push(v.saleDate); });
+    }
+    dates.sort();
+    return dates.length > 0 ? dates[dates.length - 1] : todayStamp();
+  }
+
   function renderAbonos() {
     var clients = clientsWithCuotas();
     var totalDebtAll = 0;
@@ -2069,8 +2104,40 @@
     });
 
     abonosPaidList.innerHTML = "";
+    var paidGroups = {};
+    var paidGroupOrder = [];
     paidClients.forEach(function (c) {
-      abonosPaidList.appendChild(buildClientDebtCard(c.name, c.debt, false));
+      var key = monthKey(clientRelevantDate(c.debt));
+      if (!paidGroups[key]) {
+        paidGroups[key] = [];
+        paidGroupOrder.push(key);
+      }
+      paidGroups[key].push(c);
+    });
+    paidGroupOrder.sort().reverse();
+    paidGroupOrder.forEach(function (key, idx) {
+      var groupClients = paidGroups[key];
+      groupClients.sort(function (a, b) { return a.name.localeCompare(b.name); });
+
+      var details = document.createElement("details");
+      details.className = "month-group";
+      if (idx === 0) details.open = true;
+
+      var summary = document.createElement("summary");
+      var nameSpan = document.createElement("span");
+      nameSpan.className = "month-name";
+      nameSpan.textContent = monthLabel(key);
+      var metaSpan = document.createElement("span");
+      metaSpan.className = "month-meta";
+      metaSpan.textContent = groupClients.length + (groupClients.length === 1 ? " cliente al día" : " clientes al día");
+      summary.appendChild(nameSpan);
+      summary.appendChild(metaSpan);
+      details.appendChild(summary);
+
+      groupClients.forEach(function (c) {
+        details.appendChild(buildClientDebtCard(c.name, c.debt, false));
+      });
+      abonosPaidList.appendChild(details);
     });
 
     totalCuotasValorEl.textContent = formatCurrency(totalDebtAll);
@@ -2335,7 +2402,7 @@
       img.className = "inv-card-thumb";
       img.alt = "Foto de " + invItemLabel(item);
       img.addEventListener("click", function () {
-        openLightbox(item.photo);
+        openLightbox(item.photo, invItemLabel(item));
       });
       card.appendChild(img);
     } else {
@@ -2382,6 +2449,17 @@
       actions.appendChild(sellBtn);
     }
 
+    if (item.photo) {
+      var downloadBtn = document.createElement("button");
+      downloadBtn.type = "button";
+      downloadBtn.className = "btn btn-outline btn-small";
+      downloadBtn.textContent = "📥 Descargar foto";
+      downloadBtn.addEventListener("click", function () {
+        downloadDataUrl(slugifyFilename(invItemLabel(item)) + ".jpg", item.photo);
+      });
+      actions.appendChild(downloadBtn);
+    }
+
     var editBtn = document.createElement("button");
     editBtn.type = "button";
     editBtn.className = "btn btn-secondary btn-small";
@@ -2416,7 +2494,7 @@
       img.className = "inv-card-thumb";
       img.alt = "Foto de " + invItemLabel(item);
       img.addEventListener("click", function () {
-        openLightbox(item.photo);
+        openLightbox(item.photo, invItemLabel(item));
       });
       card.appendChild(img);
     } else {
@@ -2559,8 +2637,67 @@
   var estadTotalVentas = document.getElementById("estad-total-ventas");
   var estadTicketPromedio = document.getElementById("estad-ticket-promedio");
   var estadTipoBreakdown = document.getElementById("estad-tipo-breakdown");
+  var estadTopTipo = document.getElementById("estad-top-tipo");
+  var estadTopTipoMeta = document.getElementById("estad-top-tipo-meta");
   var estadTiposWrapper = document.getElementById("estad-tipos-wrapper");
   var estadEmptyState = document.getElementById("estad-empty-state");
+  var estadTopBuyers4m = document.getElementById("estad-top-buyers-4m");
+  var estadTopBuyers4mEmpty = document.getElementById("estad-top-buyers-4m-empty");
+  var estadTopBuyers12m = document.getElementById("estad-top-buyers-12m");
+  var estadTopBuyers12mEmpty = document.getElementById("estad-top-buyers-12m-empty");
+
+  function dateMonthsAgo(n) {
+    var d = new Date();
+    d.setMonth(d.getMonth() - n);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  function buildRankingRow(label, count, total, maxTotal) {
+    var row = document.createElement("div");
+    row.className = "estad-tipo-row";
+
+    var nameEl = document.createElement("span");
+    nameEl.className = "estad-tipo-name";
+    nameEl.textContent = label;
+    row.appendChild(nameEl);
+
+    var barWrap = document.createElement("span");
+    barWrap.className = "estad-tipo-bar-wrap";
+    var barFill = document.createElement("span");
+    barFill.className = "estad-tipo-bar-fill";
+    barFill.style.width = (maxTotal > 0 ? Math.round((total / maxTotal) * 100) : 0) + "%";
+    barWrap.appendChild(barFill);
+    row.appendChild(barWrap);
+
+    var valueEl = document.createElement("span");
+    valueEl.className = "estad-tipo-value";
+    valueEl.textContent = count + (count === 1 ? " venta · " : " ventas · ") + formatCurrency(total);
+    row.appendChild(valueEl);
+
+    return row;
+  }
+
+  function renderTopBuyers(wrapperEl, emptyEl, sinceDate) {
+    var ventas = loadVentas().filter(function (s) { return s.saleDate >= sinceDate; });
+    var byBuyer = {};
+    ventas.forEach(function (s) {
+      if (!s.buyerName) return;
+      if (!byBuyer[s.buyerName]) byBuyer[s.buyerName] = { label: s.buyerName, count: 0, total: 0 };
+      byBuyer[s.buyerName].count += 1;
+      byBuyer[s.buyerName].total += Number(s.saleValue) || 0;
+    });
+
+    var list = Object.keys(byBuyer).map(function (k) { return byBuyer[k]; });
+    list.sort(function (a, b) { return b.total - a.total; });
+    list = list.slice(0, 5);
+    var maxTotal = list.length > 0 ? list[0].total : 0;
+
+    wrapperEl.innerHTML = "";
+    emptyEl.classList.toggle("hidden", list.length !== 0);
+    list.forEach(function (b) {
+      wrapperEl.appendChild(buildRankingRow(b.label, b.count, b.total, maxTotal));
+    });
+  }
 
   function populateEstadPeriods() {
     var ventas = loadVentas();
@@ -2632,29 +2769,19 @@
     estadEmptyState.classList.toggle("hidden", typeList.length !== 0);
 
     typeList.forEach(function (t) {
-      var row = document.createElement("div");
-      row.className = "estad-tipo-row";
-
-      var nameEl = document.createElement("span");
-      nameEl.className = "estad-tipo-name";
-      nameEl.textContent = t.label;
-      row.appendChild(nameEl);
-
-      var barWrap = document.createElement("span");
-      barWrap.className = "estad-tipo-bar-wrap";
-      var barFill = document.createElement("span");
-      barFill.className = "estad-tipo-bar-fill";
-      barFill.style.width = (maxTotal > 0 ? Math.round((t.total / maxTotal) * 100) : 0) + "%";
-      barWrap.appendChild(barFill);
-      row.appendChild(barWrap);
-
-      var valueEl = document.createElement("span");
-      valueEl.className = "estad-tipo-value";
-      valueEl.textContent = t.count + (t.count === 1 ? " venta · " : " ventas · ") + formatCurrency(t.total);
-      row.appendChild(valueEl);
-
-      estadTiposWrapper.appendChild(row);
+      estadTiposWrapper.appendChild(buildRankingRow(t.label, t.count, t.total, maxTotal));
     });
+
+    if (typeList.length > 0) {
+      estadTopTipo.textContent = typeList[0].label;
+      estadTopTipoMeta.textContent = typeList[0].count + (typeList[0].count === 1 ? " venta · " : " ventas · ") + formatCurrency(typeList[0].total);
+    } else {
+      estadTopTipo.textContent = "—";
+      estadTopTipoMeta.textContent = "";
+    }
+
+    renderTopBuyers(estadTopBuyers4m, estadTopBuyers4mEmpty, dateMonthsAgo(4));
+    renderTopBuyers(estadTopBuyers12m, estadTopBuyers12mEmpty, dateMonthsAgo(12));
   }
 
   function renderAll() {

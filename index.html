@@ -372,16 +372,38 @@
         <div class="card">
           <span class="card-label">Ticket promedio</span>
           <span class="card-value" id="estad-ticket-promedio">$0</span>
+          <span class="card-sublabel">Valor promedio por venta registrada</span>
           <span class="card-sublabel" id="estad-tipo-breakdown"></span>
+        </div>
+        <div class="card">
+          <span class="card-label">Tipo de joya más vendido</span>
+          <span class="card-value" id="estad-top-tipo">—</span>
+          <span class="card-sublabel" id="estad-top-tipo-meta"></span>
         </div>
       </section>
 
       <section class="table-section">
         <div class="table-header">
-          <h2>Joyas más vendidas</h2>
+          <h2>Tipos de joya más vendidos</h2>
         </div>
         <div id="estad-tipos-wrapper"></div>
         <p id="estad-empty-state" class="empty-state hidden">No hay ventas registradas en este periodo.</p>
+      </section>
+
+      <section class="table-section">
+        <div class="table-header">
+          <h2>Top 5 compradores — últimos 4 meses</h2>
+        </div>
+        <div id="estad-top-buyers-4m"></div>
+        <p id="estad-top-buyers-4m-empty" class="empty-state hidden">No hay compras registradas en los últimos 4 meses.</p>
+      </section>
+
+      <section class="table-section">
+        <div class="table-header">
+          <h2>Top 5 compradores — último año</h2>
+        </div>
+        <div id="estad-top-buyers-12m"></div>
+        <p id="estad-top-buyers-12m-empty" class="empty-state hidden">No hay compras registradas en el último año.</p>
       </section>
     </section>
   </main>
@@ -401,7 +423,10 @@
   <div id="photo-lightbox" class="modal-overlay hidden">
     <div class="lightbox-content">
       <img id="photo-lightbox-img" src="" alt="Foto de la joya" />
-      <button type="button" id="photo-lightbox-close" class="btn btn-secondary">Cerrar</button>
+      <div class="lightbox-actions">
+        <button type="button" id="photo-lightbox-download" class="btn btn-outline">📥 Descargar foto</button>
+        <button type="button" id="photo-lightbox-close" class="btn btn-secondary">Cerrar</button>
+      </div>
     </div>
   </div>
 
