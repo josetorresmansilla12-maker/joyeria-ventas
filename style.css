@@ -1042,6 +1042,71 @@ td.col-actions {
   justify-content: center;
 }
 
+/* =========================================================
+   Teléfono del cliente y contacto por WhatsApp
+   ========================================================= */
+
+.phone-input-group {
+  display: flex;
+  gap: 8px;
+}
+
+.phone-prefix-select {
+  flex-shrink: 0;
+  width: 100px;
+  padding: 10px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font-size: 1rem;
+  font-family: inherit;
+  background: #fffdfb;
+  color: var(--color-text);
+}
+
+.phone-prefix-select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(58, 143, 199, 0.15);
+}
+
+.phone-input-group input {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-whatsapp {
+  background: #25d366;
+  color: #05391b;
+}
+
+.btn-whatsapp:hover {
+  background: #1fb955;
+}
+
+.client-contact-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.client-phone-text {
+  font-size: 0.88rem;
+  color: var(--color-text-muted);
+}
+
+@media (prefers-color-scheme: dark) {
+  .phone-prefix-select {
+    background: #18232a;
+    color: var(--color-text);
+  }
+  .btn-whatsapp {
+    background: #25d366;
+    color: #05391b;
+  }
+}
+
 .toast {
   position: fixed;
   bottom: 24px;

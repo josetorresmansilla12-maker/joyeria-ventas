@@ -185,6 +185,59 @@
     return item.category || "Otro";
   }
 
+  // ---------- Teléfono del cliente / WhatsApp ----------
+
+  // wa.me exige el número internacional sin símbolos: solo dígitos.
+  function phoneDigits(phone) {
+    return String(phone || "").replace(/\D/g, "");
+  }
+
+  function whatsappUrl(phone) {
+    var digits = phoneDigits(phone);
+    return digits ? "https://wa.me/" + digits : null;
+  }
+
+  // Devuelve el teléfono más reciente registrado para un cliente, buscando en
+  // sus ventas de la más nueva a la más antigua.
+  function getClientPhone(clientName) {
+    if (!clientName) return null;
+    var ventas = loadVentas().filter(function (s) {
+      return s.buyerName === clientName && s.buyerPhone;
+    });
+    if (ventas.length === 0) return null;
+    ventas.sort(function (a, b) {
+      return String(b.saleDate).localeCompare(String(a.saleDate)) || (b.createdAt || 0) - (a.createdAt || 0);
+    });
+    return ventas[0].buyerPhone;
+  }
+
+  // Crea la fila "teléfono + botón de WhatsApp" reutilizable en búsqueda y deudas.
+  function buildClientContactRow(clientName) {
+    var phone = getClientPhone(clientName);
+    if (!phone) return null;
+
+    var wrap = document.createElement("div");
+    wrap.className = "client-contact-row";
+
+    var phoneEl = document.createElement("span");
+    phoneEl.className = "client-phone-text";
+    phoneEl.textContent = "📞 " + phone;
+    wrap.appendChild(phoneEl);
+
+    var url = whatsappUrl(phone);
+    if (url) {
+      var waLink = document.createElement("a");
+      waLink.href = url;
+      waLink.target = "_blank";
+      waLink.rel = "noopener noreferrer";
+      waLink.className = "btn btn-whatsapp btn-small";
+      waLink.textContent = "💬 WhatsApp";
+      wrap.appendChild(waLink);
+    }
+
+    return wrap;
+  }
+
   // =========================================================
   // MIGRACIÓN de datos heredados (v1 -> v2)
   // =========================================================
@@ -273,6 +326,7 @@
     if (sale.saleType === undefined) sale.saleType = "contado";
     if (sale.paymentMethod === undefined || sale.paymentMethod === null) sale.paymentMethod = "";
     if (sale.agreedPaymentDate === undefined) sale.agreedPaymentDate = null;
+    if (sale.buyerPhone === undefined) sale.buyerPhone = "";
 
     var rawItems = Array.isArray(sale.items) && sale.items.length > 0
       ? sale.items
@@ -1089,6 +1143,8 @@
   var saleAgreedDateField = document.getElementById("sale-agreed-date-field");
   var saleAgreedDateInput = document.getElementById("sale-agreed-date");
   var buyerNameInput = document.getElementById("buyer-name");
+  var buyerPhonePrefixSelect = document.getElementById("buyer-phone-prefix");
+  var buyerPhoneInput = document.getElementById("buyer-phone");
   var salePaymentMethodSelect = document.getElementById("sale-payment-method");
   var submitBtn = document.getElementById("submit-btn");
   var cancelEditBtn = document.getElementById("cancel-edit-btn");
@@ -1114,6 +1170,45 @@
     var labels = { efectivo: "Efectivo", transferencia: "Transferencia" };
     return labels[val] || "";
   }
+
+  // Con el prefijo +569 se guarda el número ya completo; con "Otro" se respeta
+  // tal cual lo escribió la usuaria (por si es fijo, extranjero, etc.).
+  function readBuyerPhoneFromForm() {
+    var raw = buyerPhoneInput.value.trim();
+    if (!raw) return "";
+    if (buyerPhonePrefixSelect.value === "otro") return raw;
+    return "+569" + raw.replace(/\D/g, "");
+  }
+
+  function fillBuyerPhoneFields(phone) {
+    var value = String(phone || "");
+    if (value.indexOf("+569") === 0) {
+      buyerPhonePrefixSelect.value = "+569";
+      buyerPhoneInput.value = value.slice(4);
+    } else if (value) {
+      buyerPhonePrefixSelect.value = "otro";
+      buyerPhoneInput.value = value;
+    } else {
+      buyerPhonePrefixSelect.value = "+569";
+      buyerPhoneInput.value = "";
+    }
+    updateBuyerPhonePlaceholder();
+  }
+
+  function updateBuyerPhonePlaceholder() {
+    buyerPhoneInput.placeholder = buyerPhonePrefixSelect.value === "otro"
+      ? "Ej: +56 2 2345 6789"
+      : "Ej: 12345678";
+  }
+
+  buyerPhonePrefixSelect.addEventListener("change", updateBuyerPhonePlaceholder);
+
+  // Al escribir un cliente ya conocido, se autocompleta su teléfono guardado.
+  buyerNameInput.addEventListener("change", function () {
+    if (buyerPhoneInput.value.trim()) return;
+    var known = getClientPhone(buyerNameInput.value.trim());
+    if (known) fillBuyerPhoneFields(known);
+  });
 
   function getSaleType() {
     var checked = document.querySelector('input[name="sale-type"]:checked');
@@ -1453,6 +1548,7 @@
     saleAgreedDateInput.value = "";
     saleInstallmentsInput.value = "";
     salePaymentMethodSelect.value = "";
+    fillBuyerPhoneFields("");
     updateSaleTotal();
   }
 
@@ -1468,6 +1564,7 @@
     saleAgreedDateInput.value = sale.agreedPaymentDate || "";
     saleInstallmentsInput.value = sale.installmentsCount || "";
     buyerNameInput.value = sale.buyerName;
+    fillBuyerPhoneFields(sale.buyerPhone || "");
     salePaymentMethodSelect.value = sale.paymentMethod || "";
     setSaleType(sale.saleType || "contado");
     salePhotoPicker.set(sale.photo || null);
@@ -1496,6 +1593,7 @@
 
     var saleDate = saleDateInput.value;
     var buyerName = buyerNameInput.value.trim();
+    var buyerPhone = readBuyerPhoneFromForm();
 
     if (!validateSaleForm(saleDate, buyerName)) return;
 
@@ -1526,6 +1624,7 @@
         sales[idx].agreedPaymentDate = saleType === "cuotas" ? (saleAgreedDateInput.value || null) : null;
         sales[idx].installmentsCount = saleType === "cuotas" ? Number(saleInstallmentsInput.value) : null;
         sales[idx].buyerName = buyerName;
+        sales[idx].buyerPhone = buyerPhone;
         sales[idx].paymentMethod = salePaymentMethodSelect.value || "";
         sales[idx].photo = salePhotoPicker.get();
         sales[idx].lastEditedAt = Date.now();
@@ -1543,6 +1642,7 @@
         agreedPaymentDate: saleType === "cuotas" ? (saleAgreedDateInput.value || null) : null,
         installmentsCount: saleType === "cuotas" ? Number(saleInstallmentsInput.value) : null,
         buyerName: buyerName,
+        buyerPhone: buyerPhone,
         paymentMethod: salePaymentMethodSelect.value || "",
         photo: salePhotoPicker.get(),
         createdAt: Date.now()
@@ -1784,7 +1884,7 @@
     var sales = loadVentas().slice().sort(function (a, b) {
       return a.saleDate.localeCompare(b.saleDate);
     });
-    var rows = [["Fecha", "Tipo de venta", "Tipo de joya", "Modelo", "Vendido a", "Método de pago", "Valor artículo", "Total venta", "Desde inventario"]];
+    var rows = [["Fecha", "Tipo de venta", "Tipo de joya", "Modelo", "Vendido a", "Teléfono", "Método de pago", "Valor artículo", "Total venta", "Desde inventario"]];
     sales.forEach(function (s) {
       saleItems(s).forEach(function (item, i) {
         rows.push([
@@ -1793,6 +1893,7 @@
           categoryLabel(item),
           item.modelo || item.jewelName || "",
           s.buyerName,
+          s.buyerPhone || "",
           paymentMethodLabel(s.paymentMethod),
           item.saleValue,
           i === 0 ? s.saleValue : "",
@@ -2016,6 +2117,9 @@
     header.appendChild(headerLeft);
     header.appendChild(valueEl);
     card.appendChild(header);
+
+    var contactRow = buildClientContactRow(clientName);
+    if (contactRow) card.appendChild(contactRow);
 
     var addBtn = document.createElement("button");
     addBtn.type = "button";
@@ -2841,6 +2945,9 @@
       heading.className = "search-person-name";
       heading.textContent = name;
       group.appendChild(heading);
+
+      var contactRow = buildClientContactRow(name);
+      if (contactRow) group.appendChild(contactRow);
 
       var ventasTotal = ventasFor.reduce(function (sum, s) {
         return sum + (Number(s.saleValue) || 0);
