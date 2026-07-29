@@ -1096,6 +1096,25 @@ td.col-actions {
   color: var(--color-text-muted);
 }
 
+.overdue-badge {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #fbe0de;
+  color: var(--color-danger-dark);
+  width: fit-content;
+}
+
+@media (prefers-color-scheme: dark) {
+  .overdue-badge {
+    background: #3a1f1d;
+    color: #e89a94;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   .phone-prefix-select {
     background: #18232a;

@@ -192,9 +192,12 @@
     return String(phone || "").replace(/\D/g, "");
   }
 
-  function whatsappUrl(phone) {
+  function whatsappUrl(phone, message) {
     var digits = phoneDigits(phone);
-    return digits ? "https://wa.me/" + digits : null;
+    if (!digits) return null;
+    var url = "https://wa.me/" + digits;
+    if (message) url += "?text=" + encodeURIComponent(message);
+    return url;
   }
 
   // Devuelve el teléfono más reciente registrado para un cliente, buscando en
@@ -212,7 +215,8 @@
   }
 
   // Crea la fila "teléfono + botón de WhatsApp" reutilizable en búsqueda y deudas.
-  function buildClientContactRow(clientName) {
+  // Si se pasa "message", el enlace abre WhatsApp con ese texto ya escrito.
+  function buildClientContactRow(clientName, message) {
     var phone = getClientPhone(clientName);
     if (!phone) return null;
 
@@ -224,18 +228,46 @@
     phoneEl.textContent = "📞 " + phone;
     wrap.appendChild(phoneEl);
 
-    var url = whatsappUrl(phone);
+    var url = whatsappUrl(phone, message);
     if (url) {
       var waLink = document.createElement("a");
       waLink.href = url;
       waLink.target = "_blank";
       waLink.rel = "noopener noreferrer";
       waLink.className = "btn btn-whatsapp btn-small";
-      waLink.textContent = "💬 WhatsApp";
+      waLink.textContent = message ? "💬 Enviar recordatorio" : "💬 WhatsApp";
       wrap.appendChild(waLink);
     }
 
     return wrap;
+  }
+
+  function buildDebtReminderMessage(clientName, pendingAmount) {
+    return "Hola " + clientName + ", ¿cómo estás? Espero estés bien. Le recuerdo que tiene una deuda pendiente de " +
+      formatCurrency(pendingAmount) + " 😊. Este es un mensaje generado automáticamente.";
+  }
+
+  // Días de atraso de un cliente: se toma la fecha de pago pactada más
+  // antigua entre sus ventas en cuotas todavía pendientes.
+  function clientOverdueDays(debt) {
+    var dates = debt.ventas.map(function (v) { return v.agreedPaymentDate; }).filter(Boolean);
+    if (dates.length === 0) return null;
+    dates.sort();
+    var earliest = new Date(dates[0] + "T00:00:00");
+    var today = new Date(todayStamp() + "T00:00:00");
+    var diffDays = Math.round((today - earliest) / (1000 * 60 * 60 * 24));
+    return diffDays;
+  }
+
+  function formatOverdueLabel(days) {
+    if (days === null || days <= 0) return null;
+    if (days < 7) return days === 1 ? "1 día de atraso" : days + " días de atraso";
+    if (days < 30) {
+      var weeks = Math.floor(days / 7);
+      return weeks === 1 ? "1 semana de atraso" : weeks + " semanas de atraso";
+    }
+    var months = Math.floor(days / 30);
+    return months === 1 ? "1 mes de atraso" : months + " meses de atraso";
   }
 
   // =========================================================
@@ -1215,12 +1247,28 @@
     return checked ? checked.value : "contado";
   }
 
+  // Valor predeterminado de "fecha de pago pactada": un mes después de la
+  // fecha de venta. Solo rellena si el campo está vacío (no pisa lo editado).
+  function computeDefaultAgreedDate(saleDateStr) {
+    if (!saleDateStr) return "";
+    var d = new Date(saleDateStr + "T00:00:00");
+    d.setMonth(d.getMonth() + 1);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  function maybeDefaultAgreedDate() {
+    if (getSaleType() === "cuotas" && !saleAgreedDateInput.value && saleDateInput.value) {
+      saleAgreedDateInput.value = computeDefaultAgreedDate(saleDateInput.value);
+    }
+  }
+
   function setSaleType(value) {
     var target = value === "cuotas" ? "cuotas" : "contado";
     var input = document.querySelector('input[name="sale-type"][value="' + target + '"]');
     if (input) input.checked = true;
     saleAgreedDateField.classList.toggle("hidden", target !== "cuotas");
     saleInstallmentsField.classList.toggle("hidden", target !== "cuotas");
+    maybeDefaultAgreedDate();
   }
 
   document.querySelectorAll('input[name="sale-type"]').forEach(function (input) {
@@ -1228,8 +1276,11 @@
       var isCuotas = getSaleType() === "cuotas";
       saleAgreedDateField.classList.toggle("hidden", !isCuotas);
       saleInstallmentsField.classList.toggle("hidden", !isCuotas);
+      maybeDefaultAgreedDate();
     });
   });
+
+  saleDateInput.addEventListener("change", maybeDefaultAgreedDate);
 
   function updateSaleTotal() {
     var total = saleItemRows.reduce(function (sum, row) {
@@ -2110,6 +2161,14 @@
     metaEl.textContent = debt.ventas.length + (debt.ventas.length === 1 ? " venta en cuotas" : " ventas en cuotas") + " · Total: " + formatCurrency(debt.totalDebt);
     headerLeft.appendChild(metaEl);
 
+    var overdueLabel = showPending ? formatOverdueLabel(clientOverdueDays(debt)) : null;
+    if (overdueLabel) {
+      var overdueEl = document.createElement("div");
+      overdueEl.className = "overdue-badge";
+      overdueEl.textContent = "⏰ " + overdueLabel;
+      headerLeft.appendChild(overdueEl);
+    }
+
     var valueEl = document.createElement("div");
     valueEl.className = "cuota-value";
     valueEl.textContent = showPending ? formatCurrency(debt.pending) + " pendiente" : "Pagada por completo";
@@ -2118,7 +2177,8 @@
     header.appendChild(valueEl);
     card.appendChild(header);
 
-    var contactRow = buildClientContactRow(clientName);
+    var reminderMessage = showPending ? buildDebtReminderMessage(clientName, debt.pending) : null;
+    var contactRow = buildClientContactRow(clientName, reminderMessage);
     if (contactRow) card.appendChild(contactRow);
 
     var addBtn = document.createElement("button");
