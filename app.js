@@ -6,11 +6,14 @@
   var ABONOS_KEY = "joyeria_abonos_v1";
   var INVENTARIO_KEY = "joyeria_inventario_v1";
   var PAPELERA_KEY = "joyeria_papelera_v1";
+  var LAST_BACKUP_KEY = "joyeria_last_backup_at";
+  var VIP_CLIENTS_KEY = "joyeria_vip_clients_v1";
   var MIGRATION_FLAG_KEY = "joyeria_migrated_v2";
 
   var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
   var JEWEL_TYPES = ["Cadena", "Anillo", "Conjunto", "Colgante", "Pulsera", "Aros", "Charms", "Collar", "Otro"];
   var BACKUP_WHATSAPP_NUMBER = "+56952479479";
+  var LOW_STOCK_THRESHOLD = 2;
 
   var editingSaleId = null;
   var editingAbonoId = null;
@@ -156,28 +159,130 @@
     return saveToStorage(PAPELERA_KEY, list);
   }
 
-  // Fotos del inventario reutilizadas por las ventas vinculadas: se guardan una
-  // sola vez en el artículo y se resuelven al dibujar, en vez de duplicarlas.
-  var invPhotoCache = {};
-
-  function refreshInvPhotoCache() {
-    invPhotoCache = {};
-    loadInventario().forEach(function (item) {
-      if (item.photo) invPhotoCache[item.id] = item.photo;
-    });
-  }
-
   function saleItems(sale) {
     return Array.isArray(sale.items) ? sale.items : [];
   }
 
-  function resolveSalePhoto(sale) {
-    if (sale.photo) return sale.photo;
+  // Las ventas vinculadas al inventario reutilizan la foto del artículo (por
+  // id), en vez de duplicarla: se resuelve al dibujar, buscando el artículo.
+  function resolveSalePhotoId(sale) {
+    if (sale.photoId) return sale.photoId;
     var items = saleItems(sale);
+    var inventario = null;
     for (var k = 0; k < items.length; k++) {
-      if (items[k].inventoryId && invPhotoCache[items[k].inventoryId]) return invPhotoCache[items[k].inventoryId];
+      if (items[k].inventoryId) {
+        if (!inventario) inventario = loadInventario();
+        var invItem = inventario.find(function (i) { return i.id === items[k].inventoryId; });
+        if (invItem && invItem.photoId) return invItem.photoId;
+      }
     }
     return null;
+  }
+
+  function resolveSalePhoto(sale) {
+    var photoId = resolveSalePhotoId(sale);
+    return photoId ? (photoCache[photoId] || null) : null;
+  }
+
+  // =========================================================
+  // Fotos — almacenamiento en IndexedDB (no en localStorage)
+  // =========================================================
+  //
+  // Las ventas/inventario solo guardan un "photoId" (referencia). Los bytes
+  // reales de la foto viven en IndexedDB, que en el celular tiene un límite
+  // de espacio muchísimo mayor que localStorage (~5-10MB en total). Se
+  // mantiene además una copia en memoria (photoCache) para poder dibujar la
+  // interfaz de forma instantánea, igual que antes.
+
+  var PHOTO_DB_NAME = "joyeria_fotos_db";
+  var PHOTO_STORE_NAME = "fotos";
+  var photoCache = {}; // { photoId: dataUrl }
+  var photoDbPromise = null;
+
+  function openPhotoDb() {
+    if (photoDbPromise) return photoDbPromise;
+    photoDbPromise = new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error("IndexedDB no disponible")); return; }
+      var req = indexedDB.open(PHOTO_DB_NAME, 1);
+      req.onupgradeneeded = function () {
+        req.result.createObjectStore(PHOTO_STORE_NAME);
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+    return photoDbPromise;
+  }
+
+  function savePhotoToDb(photoId, dataUrl) {
+    return openPhotoDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(PHOTO_STORE_NAME, "readwrite");
+        tx.objectStore(PHOTO_STORE_NAME).put(dataUrl, photoId);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+
+  function deletePhotoFromDb(photoId) {
+    return openPhotoDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(PHOTO_STORE_NAME, "readwrite");
+        tx.objectStore(PHOTO_STORE_NAME).delete(photoId);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+
+  function loadAllPhotosFromDb() {
+    return openPhotoDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(PHOTO_STORE_NAME, "readonly");
+        var store = tx.objectStore(PHOTO_STORE_NAME);
+        var result = {};
+        var cursorReq = store.openCursor();
+        cursorReq.onsuccess = function (e) {
+          var cursor = e.target.result;
+          if (cursor) {
+            result[cursor.key] = cursor.value;
+            cursor.continue();
+          } else {
+            resolve(result);
+          }
+        };
+        cursorReq.onerror = function () { reject(cursorReq.error); };
+      });
+    });
+  }
+
+  // ¿Sigue algún registro activo (o en la papelera) usando esta foto? Antes
+  // de borrar los bytes de IndexedDB hay que confirmar que nadie más la usa
+  // (una foto de inventario puede quedar compartida con la venta que la vendió).
+  function isPhotoIdStillReferenced(photoId) {
+    if (!photoId) return false;
+    if (loadVentas().some(function (s) { return s.photoId === photoId; })) return true;
+    if (loadInventario().some(function (i) { return i.photoId === photoId; })) return true;
+    if (loadPapelera().some(function (e) { return e.data && e.data.photoId === photoId; })) return true;
+    return false;
+  }
+
+  function deletePhotoIfOrphaned(photoId) {
+    if (!photoId || isPhotoIdStillReferenced(photoId)) return;
+    delete photoCache[photoId];
+    deletePhotoFromDb(photoId);
+  }
+
+  function collectPhotoIdsInUse() {
+    var ids = {};
+    loadVentas().forEach(function (s) { if (s.photoId) ids[s.photoId] = true; });
+    loadInventario().forEach(function (i) { if (i.photoId) ids[i.photoId] = true; });
+    return Object.keys(ids);
+  }
+
+  // Atajo: la foto (dataUrl) de un artículo de inventario, o null si no tiene.
+  function photoUrlOf(item) {
+    return item && item.photoId ? (photoCache[item.photoId] || null) : null;
   }
 
   function categoryLabel(item) {
@@ -256,6 +361,40 @@
     }
 
     return wrap;
+  }
+
+  // ---------- Clientes VIP / frecuentes ----------
+
+  function loadVipClients() {
+    return loadFromStorage(VIP_CLIENTS_KEY);
+  }
+
+  function isVipClient(name) {
+    return loadVipClients().indexOf(name) !== -1;
+  }
+
+  function toggleVipClient(name) {
+    var vips = loadVipClients();
+    var idx = vips.indexOf(name);
+    if (idx === -1) vips.push(name);
+    else vips.splice(idx, 1);
+    saveToStorage(VIP_CLIENTS_KEY, vips);
+  }
+
+  // Botón ⭐ reutilizable para marcar/desmarcar un cliente como VIP.
+  function buildVipToggleButton(clientName, onToggle) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "vip-toggle-btn";
+    var vip = isVipClient(clientName);
+    btn.textContent = vip ? "⭐" : "☆";
+    btn.title = vip ? "Quitar de clientes VIP" : "Marcar como cliente VIP";
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      toggleVipClient(clientName);
+      if (onToggle) onToggle();
+    });
+    return btn;
   }
 
   function buildDebtReminderMessage(clientName, pendingAmount) {
@@ -353,7 +492,7 @@
       buyerName: cuota.clientName || "",
       paymentMethod: "",
       agreedPaymentDate: cuota.agreedPaymentDate || null,
-      photo: null,
+      photoId: null,
       createdAt: cuota.createdAt || Date.now(),
       lastEditedAt: cuota.lastEditedAt || null
     };
@@ -450,6 +589,10 @@
         item.store = "nancy";
         invChanged = true;
       }
+      if (item.provider === undefined) {
+        item.provider = "";
+        invChanged = true;
+      }
       if (migrateLegacyInventoryItem(item, ventasForInvLookup)) {
         invChanged = true;
       }
@@ -502,6 +645,68 @@
   }
 
   runMigration();
+
+  // Convierte fotos que todavía están embebidas (base64) en ventas/inventario/
+  // papelera —de antes de mover las fotos a IndexedDB— a referencias photoId,
+  // subiendo los bytes a IndexedDB. Se llama ya con photoCache cargado desde
+  // IndexedDB, para no pisar nada. Devuelve una promesa.
+  function migratePhotosToIndexedDb() {
+    var writes = [];
+
+    var ventas = loadVentas();
+    var ventasChanged = false;
+    ventas.forEach(function (sale) {
+      if (sale.photo && typeof sale.photo === "string" && !sale.photoId) {
+        var saleId = uid();
+        photoCache[saleId] = sale.photo;
+        writes.push(savePhotoToDb(saleId, sale.photo));
+        sale.photoId = saleId;
+        ventasChanged = true;
+      }
+      if (sale.photo !== undefined) {
+        delete sale.photo;
+        ventasChanged = true;
+      }
+    });
+    if (ventasChanged) saveVentas(ventas);
+
+    var inventario = loadInventario();
+    var invChanged = false;
+    inventario.forEach(function (item) {
+      if (item.photo && typeof item.photo === "string" && !item.photoId) {
+        var invId = uid();
+        photoCache[invId] = item.photo;
+        writes.push(savePhotoToDb(invId, item.photo));
+        item.photoId = invId;
+        invChanged = true;
+      }
+      if (item.photo !== undefined) {
+        delete item.photo;
+        invChanged = true;
+      }
+    });
+    if (invChanged) saveInventario(inventario);
+
+    var trash = loadPapelera();
+    var trashChanged = false;
+    trash.forEach(function (entry) {
+      if (!entry.data) return;
+      if (entry.data.photo && typeof entry.data.photo === "string" && !entry.data.photoId) {
+        var trashId = uid();
+        photoCache[trashId] = entry.data.photo;
+        writes.push(savePhotoToDb(trashId, entry.data.photo));
+        entry.data.photoId = trashId;
+        trashChanged = true;
+      }
+      if (entry.data.photo !== undefined) {
+        delete entry.data.photo;
+        trashChanged = true;
+      }
+    });
+    if (trashChanged) savePapelera(trash);
+
+    return Promise.all(writes);
+  }
 
   // ---------- Tabs ----------
 
@@ -683,14 +888,14 @@
       });
       if (iIdx !== -1) {
         var removedItem = inventario.splice(iIdx, 1)[0];
-        if (removedItem.photo) {
+        if (removedItem.photoId) {
           var ventasAll = loadVentas();
           var touched = false;
           ventasAll.forEach(function (s) {
-            if (!s.photo) {
+            if (!s.photoId) {
               var linked = saleItems(s).some(function (i) { return i.inventoryId === removedItem.id; });
               if (linked) {
-                s.photo = removedItem.photo;
+                s.photoId = removedItem.photoId;
                 touched = true;
               }
             }
@@ -785,10 +990,12 @@
 
   function permanentlyDeleteTrashItem(entryId) {
     if (!confirm("¿Eliminar este registro para siempre? Esta acción no se puede deshacer.")) return;
+    var entry = loadPapelera().find(function (e) { return e.id === entryId; });
     var trash = loadPapelera().filter(function (e) {
       return e.id !== entryId;
     });
     savePapelera(trash);
+    if (entry && entry.data && entry.data.photoId) deletePhotoIfOrphaned(entry.data.photoId);
     renderTrashModal();
     updateTrashCount();
   }
@@ -874,7 +1081,9 @@
     var trash = loadPapelera();
     if (trash.length === 0) return;
     if (!confirm("¿Vaciar la papelera por completo? Se eliminarán " + trash.length + " registro(s) para siempre.")) return;
+    var photoIds = trash.map(function (e) { return e.data && e.data.photoId; }).filter(Boolean);
     savePapelera([]);
+    photoIds.forEach(deletePhotoIfOrphaned);
     renderTrashModal();
     updateTrashCount();
     showToast("Papelera vaciada.");
@@ -959,18 +1168,24 @@
     });
   }
 
+  // El picker maneja "photoId" (referencia), no los bytes de la foto. Al
+  // capturar una foto nueva, se guarda de inmediato en memoria (photoCache)
+  // para mostrarla al instante, pero recién se escribe en IndexedDB cuando
+  // se llama a commit() — eso ocurre después de guardar el registro con
+  // éxito, para no dejar fotos huérfanas si el usuario cancela el formulario.
   function createPhotoPicker(ids) {
     var captureInput = document.getElementById(ids.capture);
     var uploadInput = document.getElementById(ids.upload);
     var wrap = document.getElementById(ids.wrap);
     var preview = document.getElementById(ids.preview);
     var removeBtn = document.getElementById(ids.remove);
-    var current = null;
+    var currentPhotoId = null;
+    var originalPhotoId = null;
+    var pendingDataUrl = null;
 
-    function set(dataUrl) {
-      current = dataUrl || null;
-      if (current) {
-        preview.src = current;
+    function showPreview(dataUrl) {
+      if (dataUrl) {
+        preview.src = dataUrl;
         wrap.classList.remove("hidden");
       } else {
         preview.src = "";
@@ -978,10 +1193,21 @@
       }
     }
 
+    function set(photoId) {
+      originalPhotoId = photoId || null;
+      currentPhotoId = photoId || null;
+      pendingDataUrl = null;
+      showPreview(photoId ? photoCache[photoId] : null);
+    }
+
     function handle(file) {
       if (!file) return;
       compressImage(file)
-        .then(set)
+        .then(function (dataUrl) {
+          currentPhotoId = uid();
+          pendingDataUrl = dataUrl;
+          showPreview(dataUrl);
+        })
         .catch(function () {
           showToast("No se pudo procesar la foto.");
         });
@@ -996,14 +1222,32 @@
       e.target.value = "";
     });
     removeBtn.addEventListener("click", function () {
-      set(null);
+      currentPhotoId = null;
+      pendingDataUrl = null;
+      showPreview(null);
     });
 
     return {
-      get: function () {
-        return current;
+      getPhotoId: function () {
+        return currentPhotoId;
       },
-      set: set
+      set: set,
+      // Persiste la foto nueva (si hay) en IndexedDB y borra la anterior de
+      // IndexedDB si fue reemplazada o quitada y ya no la usa nada más.
+      commit: function () {
+        var ops = [];
+        if (pendingDataUrl && currentPhotoId) {
+          photoCache[currentPhotoId] = pendingDataUrl;
+          ops.push(savePhotoToDb(currentPhotoId, pendingDataUrl));
+        }
+        if (originalPhotoId && originalPhotoId !== currentPhotoId) {
+          var oldId = originalPhotoId;
+          ops.push(Promise.resolve().then(function () { deletePhotoIfOrphaned(oldId); }));
+        }
+        originalPhotoId = currentPhotoId;
+        pendingDataUrl = null;
+        return Promise.all(ops);
+      }
     };
   }
 
@@ -1079,9 +1323,10 @@
         var row = document.createElement("div");
         row.className = "inv-suggestion";
 
-        if (item.photo) {
+        var itemPhotoUrl = photoUrlOf(item);
+        if (itemPhotoUrl) {
           var img = document.createElement("img");
-          img.src = item.photo;
+          img.src = itemPhotoUrl;
           img.className = "inv-suggestion-thumb";
           img.alt = "";
           row.appendChild(img);
@@ -1122,8 +1367,9 @@
     function select(item) {
       selectedId = item.id;
       selectedName.textContent = invItemLabel(item);
-      if (item.photo) {
-        selectedImg.src = item.photo;
+      var selectPhotoUrl = photoUrlOf(item);
+      if (selectPhotoUrl) {
+        selectedImg.src = selectPhotoUrl;
         selectedImg.classList.remove("hidden");
       } else {
         selectedImg.src = "";
@@ -1161,8 +1407,9 @@
       }
       selectedId = item.id;
       selectedName.textContent = invItemLabel(item);
-      if (item.photo) {
-        selectedImg.src = item.photo;
+      var byIdPhotoUrl = photoUrlOf(item);
+      if (byIdPhotoUrl) {
+        selectedImg.src = byIdPhotoUrl;
         selectedImg.classList.remove("hidden");
       } else {
         selectedImg.src = "";
@@ -1651,7 +1898,7 @@
     fillBuyerPhoneFields(sale.buyerPhone || "");
     salePaymentMethodSelect.value = sale.paymentMethod || "";
     setSaleType(sale.saleType || "contado");
-    salePhotoPicker.set(sale.photo || null);
+    salePhotoPicker.set(sale.photoId || null);
 
     saleItemRows.forEach(function (r) { r.el.remove(); });
     saleItemRows = [];
@@ -1710,7 +1957,7 @@
         sales[idx].buyerName = buyerName;
         sales[idx].buyerPhone = buyerPhone;
         sales[idx].paymentMethod = salePaymentMethodSelect.value || "";
-        sales[idx].photo = salePhotoPicker.get();
+        sales[idx].photoId = salePhotoPicker.getPhotoId();
         sales[idx].lastEditedAt = Date.now();
         savedId = sales[idx].id;
       }
@@ -1728,7 +1975,7 @@
         buyerName: buyerName,
         buyerPhone: buyerPhone,
         paymentMethod: salePaymentMethodSelect.value || "",
-        photo: salePhotoPicker.get(),
+        photoId: salePhotoPicker.getPhotoId(),
         createdAt: Date.now()
       });
       var hasInv = items.some(function (i) { return !!i.inventoryId; });
@@ -1755,6 +2002,7 @@
       });
       var wasNewSale = !editingSaleId;
       var savedSale = sales.find(function (s) { return s.id === savedId; });
+      salePhotoPicker.commit().then(renderAll);
       resetSaleForm();
       renderAll();
       if (wasNewSale && savedSale) offerSaleReceipt(savedSale);
@@ -1762,8 +2010,6 @@
   });
 
   function renderVentas() {
-    refreshInvPhotoCache();
-
     var allSales = loadVentas();
     allSales.sort(function (a, b) {
       return b.saleDate.localeCompare(a.saleDate) || (b.createdAt || 0) - (a.createdAt || 0);
@@ -2191,6 +2437,7 @@
     var clientEl = document.createElement("div");
     clientEl.className = "cuota-client";
     clientEl.textContent = clientName;
+    clientEl.appendChild(buildVipToggleButton(clientName, renderAbonos));
     headerLeft.appendChild(clientEl);
     var metaEl = document.createElement("div");
     metaEl.className = "cuota-meta";
@@ -2368,6 +2615,7 @@
   var invCategoryOtherField = document.getElementById("inv-category-other-field");
   var invCategoryOtherInput = document.getElementById("inv-category-other");
   var invModeloInput = document.getElementById("inv-modelo");
+  var invProviderInput = document.getElementById("inv-provider");
   var invPurchaseInput = document.getElementById("inv-purchase");
   var invSaleInput = document.getElementById("inv-sale");
   var invStockInput = document.getElementById("inv-stock");
@@ -2385,6 +2633,7 @@
   var invStockList = document.getElementById("inv-stock-list");
   var invStockEmpty = document.getElementById("inv-stock-empty");
   var invStockTotal = document.getElementById("inv-stock-total");
+  var invLowStockSummary = document.getElementById("inv-low-stock-summary");
   var invSoldSection = document.getElementById("inv-sold-section");
   var invSoldList = document.getElementById("inv-sold-list");
   var invSoldEmpty = document.getElementById("inv-sold-empty");
@@ -2487,10 +2736,11 @@
     invCategoryOtherField.classList.toggle("hidden", invCategorySelect.value !== "Otro");
     invCategoryOtherInput.value = invCategorySelect.value === "Otro" ? (item.categoryOther || "") : "";
     invModeloInput.value = item.modelo || "";
+    invProviderInput.value = item.provider || "";
     invPurchaseInput.value = item.purchaseValue;
     invSaleInput.value = item.saleValue;
     invStockInput.value = item.stock != null ? item.stock : 0;
-    invPhotoPicker.set(item.photo || null);
+    invPhotoPicker.set(item.photoId || null);
 
     submitInvBtn.textContent = "Guardar cambios";
     formTitleInv.textContent = "Editar artículo";
@@ -2511,6 +2761,7 @@
       category: invCategorySelect.value || "Otro",
       categoryOther: invCategorySelect.value === "Otro" ? invCategoryOtherInput.value.trim() : "",
       modelo: invModeloInput.value.trim(),
+      provider: invProviderInput.value.trim(),
       purchaseValue: invPurchaseInput.value,
       saleValue: invSaleInput.value,
       stock: invStockInput.value
@@ -2528,10 +2779,11 @@
         inventario[idx].category = data.category;
         inventario[idx].categoryOther = data.categoryOther;
         inventario[idx].modelo = data.modelo;
+        inventario[idx].provider = data.provider;
         inventario[idx].purchaseValue = Number(data.purchaseValue);
         inventario[idx].saleValue = Number(data.saleValue);
         inventario[idx].stock = Number(data.stock);
-        inventario[idx].photo = invPhotoPicker.get();
+        inventario[idx].photoId = invPhotoPicker.getPhotoId();
       }
       showToast("Artículo actualizado.");
     } else {
@@ -2540,11 +2792,12 @@
         category: data.category,
         categoryOther: data.categoryOther,
         modelo: data.modelo,
+        provider: data.provider,
         store: currentInvStore,
         purchaseValue: Number(data.purchaseValue),
         saleValue: Number(data.saleValue),
         stock: Number(data.stock),
-        photo: invPhotoPicker.get(),
+        photoId: invPhotoPicker.getPhotoId(),
         soldUnits: [],
         createdAt: Date.now()
       });
@@ -2552,6 +2805,7 @@
     }
 
     if (saveInventario(inventario)) {
+      invPhotoPicker.commit().then(renderAll);
       resetInvForm();
       renderAll();
     }
@@ -2596,13 +2850,14 @@
     var card = document.createElement("div");
     card.className = "inv-card";
 
-    if (item.photo) {
+    var cardPhotoUrl = photoUrlOf(item);
+    if (cardPhotoUrl) {
       var img = document.createElement("img");
-      img.src = item.photo;
+      img.src = cardPhotoUrl;
       img.className = "inv-card-thumb";
       img.alt = "Foto de " + invItemLabel(item);
       img.addEventListener("click", function () {
-        openLightbox(item.photo, invItemLabel(item));
+        openLightbox(cardPhotoUrl, invItemLabel(item));
       });
       card.appendChild(img);
     } else {
@@ -2620,6 +2875,13 @@
     nameEl.textContent = invItemLabel(item);
     body.appendChild(nameEl);
 
+    if (item.provider) {
+      var providerEl = document.createElement("div");
+      providerEl.className = "inv-provider-note";
+      providerEl.textContent = "Proveedor: " + item.provider;
+      body.appendChild(providerEl);
+    }
+
     var margin = Number(item.saleValue) - Number(item.purchaseValue);
     var valuesEl = document.createElement("div");
     valuesEl.className = "inv-card-values";
@@ -2635,6 +2897,13 @@
     stockEl.textContent = "Stock: " + stock + (stock === 1 ? " unidad disponible" : " unidades disponibles");
     body.appendChild(stockEl);
 
+    if (stock > 0 && stock <= LOW_STOCK_THRESHOLD) {
+      var lowStockEl = document.createElement("div");
+      lowStockEl.className = "low-stock-badge";
+      lowStockEl.textContent = "⚠️ Stock bajo";
+      body.appendChild(lowStockEl);
+    }
+
     var actions = document.createElement("div");
     actions.className = "inv-card-actions";
 
@@ -2649,13 +2918,13 @@
       actions.appendChild(sellBtn);
     }
 
-    if (item.photo) {
+    if (cardPhotoUrl) {
       var downloadBtn = document.createElement("button");
       downloadBtn.type = "button";
       downloadBtn.className = "btn btn-outline btn-small";
       downloadBtn.textContent = "📥 Descargar foto";
       downloadBtn.addEventListener("click", function () {
-        downloadDataUrl(slugifyFilename(invItemLabel(item)) + ".jpg", item.photo);
+        downloadDataUrl(slugifyFilename(invItemLabel(item)) + ".jpg", cardPhotoUrl);
       });
       actions.appendChild(downloadBtn);
     }
@@ -2688,13 +2957,14 @@
     var card = document.createElement("div");
     card.className = "inv-card";
 
-    if (item.photo) {
+    var soldPhotoUrl = photoUrlOf(item);
+    if (soldPhotoUrl) {
       var img = document.createElement("img");
-      img.src = item.photo;
+      img.src = soldPhotoUrl;
       img.className = "inv-card-thumb";
       img.alt = "Foto de " + invItemLabel(item);
       img.addEventListener("click", function () {
-        openLightbox(item.photo, invItemLabel(item));
+        openLightbox(soldPhotoUrl, invItemLabel(item));
       });
       card.appendChild(img);
     } else {
@@ -2755,8 +3025,11 @@
     var soldRows = [];
     var stockTotal = 0;
     var soldTotal = 0;
+    var lowStockCount = 0;
 
     inventarioStore.forEach(function (item) {
+      var itemStock = Number(item.stock) || 0;
+      if (itemStock > 0 && itemStock <= LOW_STOCK_THRESHOLD) lowStockCount += 1;
       stockTotal += (Number(item.stock) || 0) * (Number(item.saleValue) || 0);
       (item.soldUnits || []).forEach(function (unit) {
         soldTotal += Number(unit.value) || 0;
@@ -2796,7 +3069,10 @@
     invStockTotal.textContent = formatCurrency(stockTotal);
     invSoldTotal.textContent = formatCurrency(soldTotal);
 
-    refreshInvPhotoCache();
+    invLowStockSummary.classList.toggle("hidden", lowStockCount === 0);
+    if (lowStockCount > 0) {
+      invLowStockSummary.textContent = "⚠️ " + lowStockCount + (lowStockCount === 1 ? " artículo con stock bajo (" : " artículos con stock bajo (") + LOW_STOCK_THRESHOLD + " unidad(es) o menos).";
+    }
   }
 
   invFilterInput.addEventListener("input", renderInventario);
@@ -2807,13 +3083,14 @@
     }).sort(function (a, b) {
       return (a.createdAt || 0) - (b.createdAt || 0);
     });
-    var rows = [["Tienda", "Tipo", "Modelo", "Valor compra", "Valor venta", "Ganancia por unidad", "Stock disponible", "Unidades vendidas"]];
+    var rows = [["Tienda", "Tipo", "Modelo", "Proveedor", "Valor compra", "Valor venta", "Ganancia por unidad", "Stock disponible", "Unidades vendidas"]];
     inventario.forEach(function (i) {
       var gain = (Number(i.saleValue) || 0) - (Number(i.purchaseValue) || 0);
       rows.push([
         storeLabel(i.store),
         categoryLabel(i),
         i.modelo || "",
+        i.provider || "",
         i.purchaseValue,
         i.saleValue,
         gain,
@@ -2839,6 +3116,27 @@
   var estadTipoBreakdown = document.getElementById("estad-tipo-breakdown");
   var estadTopTipo = document.getElementById("estad-top-tipo");
   var estadTopTipoMeta = document.getElementById("estad-top-tipo-meta");
+  var estadMargenTotal = document.getElementById("estad-margen-total");
+  var estadMargenMeta = document.getElementById("estad-margen-meta");
+
+  // Margen de ganancia real del negocio: solo se puede calcular sobre
+  // artículos que salieron del inventario (ahí es donde vive el costo de
+  // compra). Ventas manuales sin vínculo a inventario no tienen costo
+  // registrado y quedan fuera de este total, aclarado en el subtítulo.
+  function computeInventoryMargin(periodFilter) {
+    var inventario = loadInventario();
+    var total = 0;
+    var count = 0;
+    inventario.forEach(function (item) {
+      (item.soldUnits || []).forEach(function (unit) {
+        if (periodFilter === "all" || monthKey(unit.date) === periodFilter) {
+          total += (Number(unit.value) || 0) - (Number(item.purchaseValue) || 0);
+          count += 1;
+        }
+      });
+    });
+    return { total: total, count: count };
+  }
   var estadTiposWrapper = document.getElementById("estad-tipos-wrapper");
   var estadEmptyState = document.getElementById("estad-empty-state");
   var estadTopBuyers4m = document.getElementById("estad-top-buyers-4m");
@@ -2982,6 +3280,12 @@
 
     renderTopBuyers(estadTopBuyers4m, estadTopBuyers4mEmpty, dateMonthsAgo(4));
     renderTopBuyers(estadTopBuyers12m, estadTopBuyers12mEmpty, dateMonthsAgo(12));
+
+    var margin = computeInventoryMargin(currentEstadPeriod);
+    estadMargenTotal.textContent = formatCurrency(margin.total);
+    estadMargenMeta.textContent = margin.count > 0
+      ? margin.count + " unidad(es) con costo registrado (solo artículos del inventario)"
+      : "Sin artículos del inventario vendidos en este periodo";
   }
 
   function renderAll() {
@@ -2989,6 +3293,73 @@
     renderAbonos();
     renderInventario();
     renderEstadisticas();
+    renderAppAlerts();
+  }
+
+  // =========================================================
+  // Avisos al abrir la app: respaldo atrasado y pagos que vencen hoy
+  // =========================================================
+
+  var appAlertsEl = document.getElementById("app-alerts");
+  var BACKUP_REMINDER_DAYS = 7;
+
+  function markBackupDone() {
+    localStorage.setItem(LAST_BACKUP_KEY, String(Date.now()));
+  }
+
+  function daysSinceLastBackup() {
+    var raw = localStorage.getItem(LAST_BACKUP_KEY);
+    if (!raw) return null;
+    var diff = Date.now() - Number(raw);
+    return Math.floor(diff / (1000 * 60 * 60 * 24));
+  }
+
+  function renderAppAlerts() {
+    appAlertsEl.innerHTML = "";
+
+    // Aviso: pagos que vencen hoy
+    var todaysDebtors = [];
+    clientsWithCuotas().forEach(function (name) {
+      var debt = getClientDebt(name);
+      if (debt.pending > 0 && clientOverdueDays(debt) === 0) todaysDebtors.push(name);
+    });
+    if (todaysDebtors.length > 0) {
+      var payAlert = document.createElement("div");
+      payAlert.className = "app-alert";
+      var payText = document.createElement("span");
+      payText.className = "app-alert-text";
+      payText.textContent = "💰 Hoy vence" + (todaysDebtors.length === 1 ? " el pago de " : "n pagos de ") + todaysDebtors.join(", ") + ".";
+      payAlert.appendChild(payText);
+      var payBtn = document.createElement("button");
+      payBtn.type = "button";
+      payBtn.className = "btn btn-secondary btn-small";
+      payBtn.textContent = "Ver en Abonos";
+      payBtn.addEventListener("click", function () { activateTab("abonos"); });
+      payAlert.appendChild(payBtn);
+      appAlertsEl.appendChild(payAlert);
+    }
+
+    // Aviso: respaldo atrasado
+    var days = daysSinceLastBackup();
+    if (days === null || days >= BACKUP_REMINDER_DAYS) {
+      var backupAlert = document.createElement("div");
+      backupAlert.className = "app-alert";
+      var backupText = document.createElement("span");
+      backupText.className = "app-alert-text";
+      backupText.textContent = days === null
+        ? "💾 Todavía no has hecho un respaldo."
+        : "💾 No has respaldado hace " + days + " días.";
+      backupAlert.appendChild(backupText);
+      var backupBtn = document.createElement("button");
+      backupBtn.type = "button";
+      backupBtn.className = "btn btn-secondary btn-small";
+      backupBtn.textContent = "Respaldar ahora";
+      backupBtn.addEventListener("click", function () {
+        document.getElementById("save-backup-btn").click();
+      });
+      backupAlert.appendChild(backupBtn);
+      appAlertsEl.appendChild(backupAlert);
+    }
   }
 
   // =========================================================
@@ -3005,8 +3376,6 @@
       showTabPanels(activeTabName());
       return;
     }
-
-    refreshInvPhotoCache();
 
     tabsNav.classList.add("hidden");
     showTabPanels(null);
@@ -3040,6 +3409,7 @@
       var heading = document.createElement("h3");
       heading.className = "search-person-name";
       heading.textContent = name;
+      heading.appendChild(buildVipToggleButton(name, renderGlobalSearch));
       group.appendChild(heading);
 
       var contactRow = buildClientContactRow(name);
@@ -3083,15 +3453,29 @@
   // Respaldo combinado (Guardar / Importar)
   // =========================================================
 
+  // Junta las fotos (dataUrl) que están en uso, para incluirlas en el
+  // respaldo JSON — igual que antes, cuando vivían embebidas en cada venta
+  // o artículo, solo que ahora se guardan aparte porque viven en IndexedDB.
+  function buildFotosMapForBackup() {
+    var map = {};
+    collectPhotoIdsInUse().forEach(function (id) {
+      if (photoCache[id]) map[id] = photoCache[id];
+    });
+    return map;
+  }
+
   document.getElementById("save-backup-btn").addEventListener("click", function () {
     var backup = {
       ventas: loadVentas(),
       abonos: loadAbonos(),
       inventario: loadInventario(),
+      fotos: buildFotosMapForBackup(),
       exportedAt: new Date().toISOString()
     };
     var filename = "joyeria_respaldo_" + todayStamp() + ".json";
     downloadFile(filename, JSON.stringify(backup, null, 2), "application/json");
+    markBackupDone();
+    renderAppAlerts();
     showToast("Respaldo guardado. Abriendo WhatsApp para enviarlo...");
 
     var waMessage = "📎 Respaldo de la joyería — " + formatDateDisplay(todayStamp()) +
@@ -3140,6 +3524,37 @@
         });
         if (!validVentas || !validAbonos || !validLegacyCuotas || !validInventario) throw new Error("Formato inválido");
 
+        // Fotos: los respaldos nuevos las traen aparte (imported.fotos); los
+        // respaldos viejos las traían embebidas en cada registro (.photo).
+        var importedFotosMap = (imported && typeof imported === "object" && imported.fotos && typeof imported.fotos === "object")
+          ? Object.assign({}, imported.fotos) : {};
+
+        function absorbLegacyPhotoField(obj) {
+          if (obj.photo && typeof obj.photo === "string" && !obj.photoId) {
+            var newId = uid();
+            importedFotosMap[newId] = obj.photo;
+            obj.photoId = newId;
+          }
+          delete obj.photo;
+        }
+
+        // Evita colisiones con fotos que ya existen localmente con el mismo id.
+        var photoIdRemap = {};
+        var claimedPhotoIds = Object.keys(photoCache);
+        var finalFotosMap = {};
+        Object.keys(importedFotosMap).forEach(function (oldId) {
+          var newId = oldId;
+          if (claimedPhotoIds.indexOf(newId) !== -1) {
+            newId = uid();
+            photoIdRemap[oldId] = newId;
+          }
+          finalFotosMap[newId] = importedFotosMap[oldId];
+          claimedPhotoIds.push(newId);
+        });
+        function remapPhotoId(id) {
+          return (id && photoIdRemap[id]) || id || null;
+        }
+
         // Los artículos se importan primero: las ventas apuntan a sus ids.
         var existingInventario = loadInventario();
         var existingInvIds = new Set(existingInventario.map(function (i) { return i.id; }));
@@ -3151,11 +3566,13 @@
             if (originalId) invIdRemap[originalId] = item.id;
           }
           if (!item.createdAt) item.createdAt = Date.now();
-          if (item.photo === undefined) item.photo = null;
+          absorbLegacyPhotoField(item);
           if (!item.store) item.store = "nancy";
           migrateLegacyInventoryItem(item, loadVentas().concat(importedVentas));
           if (item.stock === undefined) item.stock = 0;
           if (!Array.isArray(item.soldUnits)) item.soldUnits = [];
+          if (item.provider === undefined) item.provider = "";
+          item.photoId = remapPhotoId(item.photoId);
           existingInvIds.add(item.id);
         });
 
@@ -3164,8 +3581,9 @@
         importedVentas.forEach(function (item) {
           if (!item.id || existingVentaIds.has(item.id)) item.id = uid();
           if (!item.createdAt) item.createdAt = Date.now();
-          if (item.photo === undefined) item.photo = null;
+          absorbLegacyPhotoField(item);
           migrateLegacySaleItems(item);
+          item.photoId = remapPhotoId(item.photoId);
           item.items.forEach(function (si) {
             if (si.inventoryId && invIdRemap[si.inventoryId]) si.inventoryId = invIdRemap[si.inventoryId];
           });
@@ -3197,6 +3615,7 @@
           mergedVentas: existingVentas.concat(importedVentas),
           mergedAbonos: existingAbonos.concat(importedAbonos),
           mergedInventario: existingInventario.concat(importedInventario),
+          fotos: finalFotosMap,
           counts: { ventas: importedVentas.length, abonos: importedAbonos.length, inventario: importedInventario.length }
         };
 
@@ -3224,6 +3643,11 @@
     var okVentas = saveVentas(d.mergedVentas);
     var okAbonos = saveAbonos(d.mergedAbonos);
     if (okVentas && okAbonos && okInventario) {
+      var photoWrites = Object.keys(d.fotos || {}).map(function (photoId) {
+        photoCache[photoId] = d.fotos[photoId];
+        return savePhotoToDb(photoId, d.fotos[photoId]);
+      });
+      Promise.all(photoWrites).then(renderAll);
       renderAll();
       showToast("Se importaron " + d.counts.ventas + " venta(s), " + d.counts.abonos + " abono(s) y " + d.counts.inventario + " artículo(s).");
     }
@@ -3396,15 +3820,21 @@
       ventas: loadVentas(),
       abonos: loadAbonos(),
       inventario: loadInventario(),
+      fotos: buildFotosMapForBackup(),
       exportedAt: new Date().toISOString()
     };
     downloadFile("joyeria_respaldo_cierre_" + todayStamp() + ".json", JSON.stringify(backup, null, 2), "application/json");
+    markBackupDone();
+
+    var photoIdsBeforeReset = collectPhotoIdsInUse();
 
     saveVentas(pendingReset.keepVentas);
     saveAbonos(pendingReset.keepAbonos);
     saveInventario(pendingReset.keepInventario);
     savePapelera([]);
     pendingReset = null;
+
+    photoIdsBeforeReset.forEach(deletePhotoIfOrphaned);
 
     updateTrashCount();
     renderAll();
@@ -3461,7 +3891,19 @@
   abonoDateInput.value = todayStamp();
   setSaleType("contado");
   addSaleItemRowToForm(); // add the first blank item row
-  setInvStore("nancy");
-  renderAll();
   updateTrashCount();
+
+  // Las fotos se cargan de IndexedDB antes del primer dibujo, para que
+  // aparezcan de inmediato en vez de "aparecer" después con un parpadeo.
+  // Luego se migra cualquier foto que todavía esté embebida en un registro
+  // (de antes de este cambio) hacia IndexedDB.
+  loadAllPhotosFromDb()
+    .then(function (all) { photoCache = all; })
+    .catch(function (err) { console.error("No se pudieron cargar las fotos guardadas:", err); })
+    .then(function () { return migratePhotosToIndexedDb(); })
+    .catch(function (err) { console.error("No se pudieron migrar fotos antiguas:", err); })
+    .then(function () {
+      setInvStore("nancy");
+      renderAll();
+    });
 })();

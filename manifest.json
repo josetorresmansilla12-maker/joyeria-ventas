@@ -1,0 +1,15 @@
+{
+  "name": "Joyería Nancy — Registro de Ventas",
+  "short_name": "Joyería Nancy",
+  "description": "Registro de ventas, cuotas, abonos e inventario de la joyería.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f9fc",
+  "theme_color": "#3a8fc7",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

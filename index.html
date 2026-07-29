@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Registro de Ventas — Joyería</title>
 <link rel="stylesheet" href="style.css" />
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#3a8fc7" />
+<link rel="icon" href="favicon-32.png" sizes="32x32" />
+<link rel="apple-touch-icon" href="icon-apple-touch.png" />
 </head>
 <body>
   <header class="app-header">
@@ -16,6 +20,8 @@
       <button type="button" id="open-trash-btn" class="btn btn-header">🗑️ Papelera<span id="trash-count-badge"></span></button>
     </div>
   </header>
+
+  <div class="app-alerts" id="app-alerts"></div>
 
   <div class="global-search-wrap">
     <input type="text" id="global-search-input" placeholder="🔍 Buscar cliente (ventas y deudas)..." />
@@ -278,6 +284,11 @@
           </div>
 
           <div class="field">
+            <label for="inv-provider">Proveedor <span class="label-hint">(opcional)</span></label>
+            <input type="text" id="inv-provider" placeholder="Ej: Joyas Import SPA" />
+          </div>
+
+          <div class="field">
             <label for="inv-purchase">Valor de compra</label>
             <input type="number" id="inv-purchase" placeholder="Ej: 8000" min="0" step="1" required />
             <span class="error-msg" id="error-inv-purchase"></span>
@@ -342,6 +353,7 @@
               <span class="section-total-value" id="inv-stock-total">$0</span>
             </span>
           </div>
+          <p id="inv-low-stock-summary" class="low-stock-summary hidden"></p>
           <div id="inv-stock-list"></div>
           <p id="inv-stock-empty" class="cuota-section-empty hidden">Ningún artículo coincide con la búsqueda.</p>
         </div>
@@ -391,6 +403,11 @@
           <span class="card-label">Tipo de joya más vendido</span>
           <span class="card-value" id="estad-top-tipo">—</span>
           <span class="card-sublabel" id="estad-top-tipo-meta"></span>
+        </div>
+        <div class="card">
+          <span class="card-label">Margen de ganancia</span>
+          <span class="card-value" id="estad-margen-total">$0</span>
+          <span class="card-sublabel" id="estad-margen-meta"></span>
         </div>
       </section>
 
@@ -507,5 +524,14 @@
   <datalist id="known-names-list"></datalist>
 
   <script src="app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("sw.js").catch(function (err) {
+          console.error("No se pudo registrar el service worker:", err);
+        });
+      });
+    }
+  </script>
 </body>
 </html>
