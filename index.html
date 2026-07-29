@@ -492,6 +492,18 @@
     </div>
   </div>
 
+  <!-- Comprobante de venta por WhatsApp -->
+  <div id="sale-receipt-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <h3 class="receipt-modal-title">🎉 Venta registrada</h3>
+      <p class="receipt-preview" id="sale-receipt-preview"></p>
+      <div class="modal-actions">
+        <button type="button" id="sale-receipt-skip-btn" class="btn btn-secondary">Cerrar</button>
+        <button type="button" id="sale-receipt-send-btn" class="btn btn-whatsapp">💬 Enviar comprobante</button>
+      </div>
+    </div>
+  </div>
+
   <datalist id="known-names-list"></datalist>
 
   <script src="app.js"></script>

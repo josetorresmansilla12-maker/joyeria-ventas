@@ -10,6 +10,7 @@
 
   var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
   var JEWEL_TYPES = ["Cadena", "Anillo", "Conjunto", "Colgante", "Pulsera", "Aros", "Charms", "Collar", "Otro"];
+  var BACKUP_WHATSAPP_NUMBER = "+56952479479";
 
   var editingSaleId = null;
   var editingAbonoId = null;
@@ -185,6 +186,21 @@
     return item.category || "Otro";
   }
 
+  var CATEGORY_EMOJI = {
+    Cadena: "⛓️",
+    Anillo: "💍",
+    Conjunto: "✨",
+    Colgante: "📿",
+    Pulsera: "✨",
+    Aros: "✨",
+    Charms: "✨",
+    Collar: "📿"
+  };
+
+  function categoryEmoji(item) {
+    return CATEGORY_EMOJI[item && item.category] || "💎";
+  }
+
   // ---------- Teléfono del cliente / WhatsApp ----------
 
   // wa.me exige el número internacional sin símbolos: solo dígitos.
@@ -245,6 +261,23 @@
   function buildDebtReminderMessage(clientName, pendingAmount) {
     return "Hola " + clientName + ", ¿cómo estás? Espero estés bien. Le recuerdo que tiene una deuda pendiente de " +
       formatCurrency(pendingAmount) + " 😊. Este es un mensaje generado automáticamente.";
+  }
+
+  // Comprobante de venta: se ofrece enviar por WhatsApp justo al terminar de registrar una venta nueva.
+  function buildSaleReceiptMessage(sale) {
+    var lines = ["¡Hola " + sale.buyerName + "! 💎 Muchas gracias por tu compra:", ""];
+    saleItems(sale).forEach(function (item) {
+      lines.push(categoryEmoji(item) + " " + categoryLabel(item) + (item.modelo ? " - " + item.modelo : ""));
+    });
+    lines.push("");
+    lines.push("💰 Total: " + formatCurrency(sale.saleValue));
+    lines.push("🧾 Tipo de venta: " + ((sale.saleType || "contado") === "cuotas" ? "En cuotas" : "Contado"));
+    if ((sale.saleType || "contado") === "cuotas") {
+      lines.push("🔔 Cuando se acerque la fecha de pago, te enviaremos un recordatorio automáticamente.");
+    }
+    lines.push("");
+    lines.push("¡Gracias por tu confianza! ✨");
+    return lines.join("\n");
   }
 
   // Días de atraso de un cliente: se toma la fecha de pago pactada más
@@ -1720,8 +1753,11 @@
           });
         }
       });
+      var wasNewSale = !editingSaleId;
+      var savedSale = sales.find(function (s) { return s.id === savedId; });
       resetSaleForm();
       renderAll();
+      if (wasNewSale && savedSale) offerSaleReceipt(savedSale);
     }
   });
 
@@ -3054,8 +3090,14 @@
       inventario: loadInventario(),
       exportedAt: new Date().toISOString()
     };
-    downloadFile("joyeria_respaldo_" + todayStamp() + ".json", JSON.stringify(backup, null, 2), "application/json");
-    showToast("Respaldo guardado en el computador.");
+    var filename = "joyeria_respaldo_" + todayStamp() + ".json";
+    downloadFile(filename, JSON.stringify(backup, null, 2), "application/json");
+    showToast("Respaldo guardado. Abriendo WhatsApp para enviarlo...");
+
+    var waMessage = "📎 Respaldo de la joyería — " + formatDateDisplay(todayStamp()) +
+      ". Toca el clip 📎 aquí en WhatsApp y adjunta el archivo que se acaba de descargar (\"" + filename + "\", en Descargas).";
+    var waUrl = whatsappUrl(BACKUP_WHATSAPP_NUMBER, waMessage);
+    if (waUrl) window.open(waUrl, "_blank");
   });
 
   var pendingImportData = null;
@@ -3379,6 +3421,38 @@
       pendingReset = null;
       document.getElementById("reset-confirm-modal").classList.add("hidden");
     }
+  });
+
+  // =========================================================
+  // Comprobante de venta por WhatsApp
+  // =========================================================
+
+  var saleReceiptModal = document.getElementById("sale-receipt-modal");
+  var saleReceiptPreview = document.getElementById("sale-receipt-preview");
+  var saleReceiptSkipBtn = document.getElementById("sale-receipt-skip-btn");
+  var saleReceiptSendBtn = document.getElementById("sale-receipt-send-btn");
+  var pendingReceiptSend = null;
+
+  function closeSaleReceiptModal() {
+    saleReceiptModal.classList.add("hidden");
+    pendingReceiptSend = null;
+  }
+
+  function offerSaleReceipt(sale) {
+    var url = whatsappUrl(sale.buyerPhone, buildSaleReceiptMessage(sale));
+    if (!url) return; // sin teléfono registrado, no hay nada que ofrecer
+    saleReceiptPreview.textContent = buildSaleReceiptMessage(sale);
+    pendingReceiptSend = url;
+    saleReceiptModal.classList.remove("hidden");
+  }
+
+  saleReceiptSkipBtn.addEventListener("click", closeSaleReceiptModal);
+  saleReceiptSendBtn.addEventListener("click", function () {
+    if (pendingReceiptSend) window.open(pendingReceiptSend, "_blank");
+    closeSaleReceiptModal();
+  });
+  saleReceiptModal.addEventListener("click", function (e) {
+    if (e.target === saleReceiptModal) closeSaleReceiptModal();
   });
 
   // ---------- Init ----------

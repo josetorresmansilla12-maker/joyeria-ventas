@@ -1126,6 +1126,30 @@ td.col-actions {
   }
 }
 
+/* =========================================================
+   Comprobante de venta por WhatsApp
+   ========================================================= */
+
+.receipt-modal-title {
+  margin: 0 0 14px;
+  font-size: 1.1rem;
+}
+
+.receipt-preview {
+  white-space: pre-wrap;
+  background: #eef7fb;
+  border-radius: 8px;
+  padding: 14px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  .receipt-preview {
+    background: #1a2831;
+  }
+}
+
 .toast {
   position: fixed;
   bottom: 24px;
