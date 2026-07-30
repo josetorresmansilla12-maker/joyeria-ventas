@@ -409,6 +409,11 @@
       lines.push(categoryEmoji(item) + " " + categoryLabel(item) + (item.modelo ? " - " + item.modelo : ""));
     });
     lines.push("");
+    if (sale.discountAmount > 0) {
+      lines.push("Subtotal: " + formatCurrency(sale.subtotal));
+      var discountLabel = sale.discountType === "percent" ? " (" + sale.discountValue + "%)" : "";
+      lines.push("🏷️ Descuento" + discountLabel + ": -" + formatCurrency(sale.discountAmount));
+    }
     lines.push("💰 Total: " + formatCurrency(sale.saleValue));
     lines.push("🧾 Tipo de venta: " + ((sale.saleType || "contado") === "cuotas" ? "En cuotas" : "Contado"));
     if ((sale.saleType || "contado") === "cuotas") {
@@ -1463,7 +1468,12 @@
   var formTitle = document.getElementById("form-title");
   var addSaleItemBtn = document.getElementById("add-sale-item-btn");
   var saleItemsList = document.getElementById("sale-items-list");
+  var saleItemsSubtotalEl = document.getElementById("sale-items-subtotal-value");
+  var saleDiscountLineEl = document.getElementById("sale-discount-line");
+  var saleDiscountValueEl = document.getElementById("sale-discount-value");
   var saleItemsTotalEl = document.getElementById("sale-items-total-value");
+  var discountPercentInput = document.getElementById("discount-percent-input");
+  var discountAmountInput = document.getElementById("discount-amount-input");
 
   var monthsWrapper = document.getElementById("ventas-months-wrapper");
   var emptyState = document.getElementById("empty-state");
@@ -1562,11 +1572,59 @@
 
   saleDateInput.addEventListener("change", maybeDefaultAgreedDate);
 
+  // ---------- Descuento ----------
+
+  function getDiscountType() {
+    var checked = document.querySelector('input[name="discount-type"]:checked');
+    return checked ? checked.value : "none";
+  }
+
+  function setDiscountType(value) {
+    var target = value === "percent" || value === "amount" ? value : "none";
+    var input = document.querySelector('input[name="discount-type"][value="' + target + '"]');
+    if (input) input.checked = true;
+    discountPercentInput.classList.toggle("hidden", target !== "percent");
+    discountAmountInput.classList.toggle("hidden", target !== "amount");
+  }
+
+  document.querySelectorAll('input[name="discount-type"]').forEach(function (input) {
+    input.addEventListener("change", function () {
+      var type = getDiscountType();
+      discountPercentInput.classList.toggle("hidden", type !== "percent");
+      discountAmountInput.classList.toggle("hidden", type !== "amount");
+      updateSaleTotal();
+    });
+  });
+  discountPercentInput.addEventListener("input", updateSaleTotal);
+  discountAmountInput.addEventListener("input", updateSaleTotal);
+
+  // Calcula el descuento en $ a partir del tipo elegido, sin dejar que el
+  // total final quede negativo (si escriben un monto mayor al subtotal).
+  function computeDiscountAmount(subtotal) {
+    var type = getDiscountType();
+    if (type === "percent") {
+      var pct = Number(discountPercentInput.value) || 0;
+      pct = Math.min(Math.max(pct, 0), 100);
+      return Math.round(subtotal * (pct / 100));
+    }
+    if (type === "amount") {
+      var amt = Number(discountAmountInput.value) || 0;
+      return Math.min(Math.max(amt, 0), subtotal);
+    }
+    return 0;
+  }
+
   function updateSaleTotal() {
-    var total = saleItemRows.reduce(function (sum, row) {
+    var subtotal = saleItemRows.reduce(function (sum, row) {
       var v = Number(row.getValues().saleValue) || 0;
       return sum + v;
     }, 0);
+    var discount = computeDiscountAmount(subtotal);
+    var total = Math.max(0, subtotal - discount);
+
+    saleItemsSubtotalEl.textContent = formatCurrency(subtotal);
+    saleDiscountLineEl.classList.toggle("hidden", discount <= 0);
+    saleDiscountValueEl.textContent = "-" + formatCurrency(discount);
     saleItemsTotalEl.textContent = formatCurrency(total);
   }
 
@@ -1868,6 +1926,7 @@
     clearSaleErrors();
     salePhotoPicker.set(null);
     setSaleType("contado");
+    setDiscountType("none");
     // Clear all item rows
     saleItemRows.forEach(function (r) { r.el.remove(); });
     saleItemRows = [];
@@ -1900,6 +1959,10 @@
     setSaleType(sale.saleType || "contado");
     salePhotoPicker.set(sale.photoId || null);
 
+    setDiscountType(sale.discountType || "none");
+    discountPercentInput.value = sale.discountType === "percent" ? sale.discountValue : "";
+    discountAmountInput.value = sale.discountType === "amount" ? sale.discountValue : "";
+
     saleItemRows.forEach(function (r) { r.el.remove(); });
     saleItemRows = [];
 
@@ -1907,6 +1970,7 @@
       addSaleItemRowToForm(item);
     });
     if (saleItemRows.length === 0) addSaleItemRowToForm();
+    updateSaleTotal();
 
     submitBtn.textContent = "Guardar cambios";
     formTitle.textContent = "Editar venta";
@@ -1929,7 +1993,13 @@
     if (!validateSaleForm(saleDate, buyerName)) return;
 
     var items = saleItemRows.map(function (row) { return row.getValues(); });
-    var totalValue = items.reduce(function (s, i) { return s + (Number(i.saleValue) || 0); }, 0);
+    var subtotal = items.reduce(function (s, i) { return s + (Number(i.saleValue) || 0); }, 0);
+    var discountType = getDiscountType();
+    var discountValue = discountType === "percent" ? Number(discountPercentInput.value) || 0
+      : discountType === "amount" ? Number(discountAmountInput.value) || 0
+      : null;
+    var discountAmount = computeDiscountAmount(subtotal);
+    var totalValue = Math.max(0, subtotal - discountAmount);
     var saleType = getSaleType();
 
     var sales = loadVentas();
@@ -1949,6 +2019,10 @@
         });
 
         sales[idx].items = items;
+        sales[idx].subtotal = subtotal;
+        sales[idx].discountType = discountType;
+        sales[idx].discountValue = discountValue;
+        sales[idx].discountAmount = discountAmount;
         sales[idx].saleValue = totalValue;
         sales[idx].saleType = saleType;
         sales[idx].saleDate = saleDate;
@@ -1968,6 +2042,10 @@
         id: savedId,
         saleType: saleType,
         items: items,
+        subtotal: subtotal,
+        discountType: discountType,
+        discountValue: discountValue,
+        discountAmount: discountAmount,
         saleValue: totalValue,
         saleDate: saleDate,
         agreedPaymentDate: saleType === "cuotas" ? (saleAgreedDateInput.value || null) : null,
@@ -2217,7 +2295,7 @@
     var sales = loadVentas().slice().sort(function (a, b) {
       return a.saleDate.localeCompare(b.saleDate);
     });
-    var rows = [["Fecha", "Tipo de venta", "Tipo de joya", "Modelo", "Vendido a", "Teléfono", "Método de pago", "Valor artículo", "Total venta", "Desde inventario"]];
+    var rows = [["Fecha", "Tipo de venta", "Tipo de joya", "Modelo", "Vendido a", "Teléfono", "Método de pago", "Valor artículo", "Subtotal", "Descuento", "Total venta", "Desde inventario"]];
     sales.forEach(function (s) {
       saleItems(s).forEach(function (item, i) {
         rows.push([
@@ -2229,6 +2307,8 @@
           s.buyerPhone || "",
           paymentMethodLabel(s.paymentMethod),
           item.saleValue,
+          i === 0 ? (s.subtotal != null ? s.subtotal : s.saleValue) : "",
+          i === 0 ? (s.discountAmount || 0) : "",
           i === 0 ? s.saleValue : "",
           item.inventoryId ? "Sí" : "No"
         ]);

@@ -699,6 +699,39 @@ td.col-actions {
   color: var(--color-primary-dark);
 }
 
+.sale-subtotal-row,
+.sale-discount-row {
+  margin-top: 6px;
+  font-weight: 500;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  background: transparent;
+  padding: 2px 14px;
+}
+
+.sale-discount-row span:last-child {
+  color: var(--color-danger);
+  font-weight: 700;
+}
+
+.discount-field {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.discount-type-group {
+  gap: 10px;
+}
+
+#discount-percent-input,
+#discount-amount-input {
+  max-width: 200px;
+}
+
 /* ---------- Inventario ---------- */
 
 .inv-filter-field {

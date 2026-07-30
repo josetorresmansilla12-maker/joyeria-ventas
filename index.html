@@ -78,8 +78,37 @@
             <label>Artículos vendidos</label>
             <div id="sale-items-list"></div>
             <button type="button" id="add-sale-item-btn" class="btn btn-outline btn-small">➕ Agregar otro artículo</button>
+
+            <div class="discount-field">
+              <label>Descuento <span class="label-hint">(opcional)</span></label>
+              <div class="radio-group discount-type-group">
+                <label class="radio-option">
+                  <input type="radio" name="discount-type" value="none" checked />
+                  Sin descuento
+                </label>
+                <label class="radio-option">
+                  <input type="radio" name="discount-type" value="percent" />
+                  Porcentaje (%)
+                </label>
+                <label class="radio-option">
+                  <input type="radio" name="discount-type" value="amount" />
+                  Monto ($)
+                </label>
+              </div>
+              <input type="number" id="discount-percent-input" class="hidden" placeholder="Ej: 10" min="0" max="100" step="1" />
+              <input type="number" id="discount-amount-input" class="hidden" placeholder="Ej: 5000" min="0" step="1" />
+            </div>
+
+            <div class="sale-items-total sale-subtotal-row">
+              <span>Subtotal</span>
+              <span id="sale-items-subtotal-value">$0</span>
+            </div>
+            <div class="sale-items-total sale-discount-row hidden" id="sale-discount-line">
+              <span>Descuento</span>
+              <span id="sale-discount-value">-$0</span>
+            </div>
             <div class="sale-items-total">
-              <span>Valor total de la venta</span>
+              <span>Total a cobrar</span>
               <span id="sale-items-total-value">$0</span>
             </div>
           </div>
