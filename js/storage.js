@@ -1,0 +1,81 @@
+"use strict";
+
+  // ---------- Storage ----------
+
+  function loadFromStorage(key) {
+    try {
+      var raw = localStorage.getItem(key);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      console.error("No se pudieron leer los datos guardados:", e);
+      return [];
+    }
+  }
+
+  function saveToStorage(key, list) {
+    try {
+      localStorage.setItem(key, JSON.stringify(list));
+      return true;
+    } catch (e) {
+      console.error("Error al guardar:", e);
+      if (e && e.name === "QuotaExceededError") {
+        alert("El almacenamiento del navegador está lleno. Usa \"Guardar respaldo (.json)\" para respaldar tus datos y luego borra fotos antiguas para liberar espacio.");
+      } else {
+        alert("Ocurrió un error al guardar los datos.");
+      }
+      return false;
+    }
+  }
+
+  function loadVentas() {
+    return loadFromStorage(VENTAS_KEY);
+  }
+  function saveVentas(list) {
+    return saveToStorage(VENTAS_KEY, list);
+  }
+  function loadAbonos() {
+    return loadFromStorage(ABONOS_KEY);
+  }
+  function saveAbonos(list) {
+    return saveToStorage(ABONOS_KEY, list);
+  }
+  function loadInventario() {
+    return loadFromStorage(INVENTARIO_KEY);
+  }
+  function saveInventario(list) {
+    return saveToStorage(INVENTARIO_KEY, list);
+  }
+  function loadPapelera() {
+    return loadFromStorage(PAPELERA_KEY);
+  }
+  function savePapelera(list) {
+    return saveToStorage(PAPELERA_KEY, list);
+  }
+
+  function saleItems(sale) {
+    return Array.isArray(sale.items) ? sale.items : [];
+  }
+
+  // Las ventas vinculadas al inventario reutilizan la foto del artículo (por
+  // id), en vez de duplicarla: se resuelve al dibujar, buscando el artículo.
+  function resolveSalePhotoId(sale) {
+    if (sale.photoId) return sale.photoId;
+    var items = saleItems(sale);
+    var inventario = null;
+    for (var k = 0; k < items.length; k++) {
+      if (items[k].inventoryId) {
+        if (!inventario) inventario = loadInventario();
+        var invItem = inventario.find(function (i) { return i.id === items[k].inventoryId; });
+        if (invItem && invItem.photoId) return invItem.photoId;
+      }
+    }
+    return null;
+  }
+
+  function resolveSalePhoto(sale) {
+    var photoId = resolveSalePhotoId(sale);
+    return photoId ? (photoCache[photoId] || null) : null;
+  }
+

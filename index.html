@@ -203,6 +203,13 @@
             <option value="transferencia">Transferencia</option>
             <option value="sin_especificar">Sin especificar</option>
           </select>
+          <div class="ventas-filter-dates">
+            <label for="ventas-filter-from">Desde</label>
+            <input type="date" id="ventas-filter-from" />
+            <label for="ventas-filter-to">Hasta</label>
+            <input type="date" id="ventas-filter-to" />
+            <button type="button" id="ventas-filter-dates-clear" class="btn btn-outline btn-small hidden">Limpiar fechas</button>
+          </div>
         </div>
         <div id="ventas-months-wrapper"></div>
         <p id="empty-state" class="empty-state hidden">Aún no hay ventas registradas. ¡Agrega la primera arriba! 👆</p>
@@ -288,8 +295,27 @@
       <nav class="inv-store-tabs" id="inv-store-tabs">
         <button type="button" class="inv-store-btn active" id="inv-store-nancy-btn" data-store="nancy">Inventario Nancy</button>
         <button type="button" class="inv-store-btn" id="inv-store-rosa-btn" data-store="rosa">Inventario Sra Rosa</button>
+        <button type="button" class="inv-store-btn pending-photos-tab-btn" id="inv-pending-photos-btn">📸 Fotos sin ingresar<span id="pending-photos-count" class="pending-photos-count hidden"></span></button>
       </nav>
 
+      <section id="inv-pending-photos-panel" class="pending-photos-panel hidden">
+        <p class="pending-photos-hint">Saca o sube todas las fotos de las joyas nuevas de una vez, sin llenar ningún dato todavía. Después, toca cada foto para completar tipo, modelo y precios con calma.</p>
+        <div class="photo-buttons">
+          <label class="btn btn-primary file-label">
+            📷 Tomar fotos
+            <input type="file" id="pending-photo-capture-input" accept="image/*" capture="environment" class="hidden" />
+          </label>
+          <label class="btn btn-outline file-label">
+            🖼️ Subir fotos
+            <input type="file" id="pending-photo-upload-input" accept="image/*" multiple class="hidden" />
+          </label>
+        </div>
+        <p id="pending-photos-processing" class="pending-photos-hint hidden">Procesando fotos…</p>
+        <div id="pending-photos-grid" class="pending-photos-grid"></div>
+        <p id="pending-photos-empty" class="empty-state hidden">No hay fotos pendientes por ingresar. ¡Saca la primera arriba! 👆</p>
+      </section>
+
+      <div id="inv-store-content">
       <section class="form-section">
         <h2 id="form-title-inv">Agregar artículo al inventario</h2>
         <form id="inv-form" novalidate>
@@ -370,6 +396,14 @@
 
         <div class="inv-filter-field">
           <input type="text" id="inv-filter-input" placeholder="🔍 Buscar artículo en el inventario..." />
+          <select id="inv-sort-select">
+            <option value="recent">Más reciente primero</option>
+            <option value="oldest">Más antiguo primero (antigüedad)</option>
+            <option value="price_desc">Precio: mayor a menor</option>
+            <option value="price_asc">Precio: menor a mayor</option>
+            <option value="provider">Agrupar por proveedor</option>
+            <option value="type">Agrupar por tipo de joya</option>
+          </select>
         </div>
 
         <p id="inv-empty-state" class="empty-state hidden">Aún no hay artículos en este inventario. ¡Agrega el primero arriba! 👆</p>
@@ -382,6 +416,7 @@
               <span class="section-total-value" id="inv-stock-total">$0</span>
             </span>
           </div>
+          <p id="inv-stale-summary" class="stale-stock-summary hidden"></p>
           <div id="inv-stock-list"></div>
           <p id="inv-stock-empty" class="cuota-section-empty hidden">Ningún artículo coincide con la búsqueda.</p>
         </div>
@@ -403,6 +438,7 @@
           <p class="reset-hint">Descarga el respaldo automáticamente y borra el historial cerrado, dejando solo las deudas pendientes y el stock disponible.</p>
         </div>
       </section>
+      </div>
     </section>
 
     <!-- ===================== TAB: ESTADÍSTICAS ===================== -->
@@ -446,6 +482,19 @@
 
       <section class="table-section">
         <div class="table-header">
+          <h2>Tendencia de ventas</h2>
+          <div class="table-actions">
+            <select id="estad-trend-range">
+              <option value="6">Últimos 6 meses</option>
+              <option value="12" selected>Últimos 12 meses</option>
+            </select>
+          </div>
+        </div>
+        <div id="estad-trend-chart" class="trend-chart-wrap"></div>
+      </section>
+
+      <section class="table-section">
+        <div class="table-header">
           <h2>Tipos de joya más vendidos</h2>
         </div>
         <div id="estad-tipos-wrapper"></div>
@@ -466,6 +515,15 @@
         </div>
         <div id="estad-top-buyers-12m"></div>
         <p id="estad-top-buyers-12m-empty" class="empty-state hidden">No hay compras registradas en el último año.</p>
+      </section>
+
+      <section class="table-section">
+        <div class="table-header">
+          <h2>Clientes inactivos</h2>
+        </div>
+        <p class="lede-hint">Sin compras hace 3 meses o más — para saber a quién vale la pena contactar.</p>
+        <div id="estad-inactive-clients"></div>
+        <p id="estad-inactive-clients-empty" class="empty-state hidden">No hay clientes inactivos por ahora.</p>
       </section>
     </section>
   </main>
@@ -556,7 +614,28 @@
 
   <datalist id="known-names-list"></datalist>
 
-  <script src="app.js"></script>
+  <script src="js/constants.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/photos.js"></script>
+  <script src="js/whatsapp.js"></script>
+  <script src="js/migrations.js"></script>
+  <script src="js/tabs.js"></script>
+  <script src="js/inventory-link.js"></script>
+  <script src="js/trash.js"></script>
+  <script src="js/known-names.js"></script>
+  <script src="js/inventory-picker.js"></script>
+  <script src="js/ventas.js"></script>
+  <script src="js/abonos.js"></script>
+  <script src="js/inventario.js"></script>
+  <script src="js/pending-photos.js"></script>
+  <script src="js/estadisticas.js"></script>
+  <script src="js/alerts.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/backup.js"></script>
+  <script src="js/informe.js"></script>
+  <script src="js/sale-receipt.js"></script>
+  <script src="js/main.js"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {

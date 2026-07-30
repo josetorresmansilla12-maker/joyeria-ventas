@@ -4,15 +4,36 @@
 // solo se usa si el teléfono está sin conexión. Evita quedar "pegado"
 // en una versión vieja después de una actualización.
 
-var CACHE_NAME = "joyeria-cache-v1";
+var CACHE_NAME = "joyeria-cache-v3";
 var CORE_ASSETS = [
   "./",
   "./index.html",
-  "./app.js",
   "./style.css",
   "./manifest.json",
   "./icon-192.png",
-  "./icon-512.png"
+  "./icon-512.png",
+  "./js/constants.js",
+  "./js/utils.js",
+  "./js/storage.js",
+  "./js/photos.js",
+  "./js/whatsapp.js",
+  "./js/migrations.js",
+  "./js/tabs.js",
+  "./js/inventory-link.js",
+  "./js/trash.js",
+  "./js/known-names.js",
+  "./js/inventory-picker.js",
+  "./js/ventas.js",
+  "./js/abonos.js",
+  "./js/inventario.js",
+  "./js/pending-photos.js",
+  "./js/estadisticas.js",
+  "./js/alerts.js",
+  "./js/search.js",
+  "./js/backup.js",
+  "./js/informe.js",
+  "./js/sale-receipt.js",
+  "./js/main.js"
 ];
 
 self.addEventListener("install", function (event) {
