@@ -1734,43 +1734,6 @@ td.col-actions {
   }
 }
 
-/* =========================================================
-   Stock bajo
-   ========================================================= */
-
-.low-stock-badge {
-  display: inline-block;
-  margin-top: 4px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: #f3e3c8;
-  color: #8a5a12;
-  width: fit-content;
-}
-
-.low-stock-summary {
-  background: #fdf3e3;
-  border: 1px solid #f0d9a8;
-  border-radius: 8px;
-  padding: 10px 14px;
-  font-size: 0.88rem;
-  color: #8a5a12;
-  margin-bottom: 14px;
-}
-
-@media (prefers-color-scheme: dark) {
-  .low-stock-badge {
-    background: #3a2e12;
-    color: #e0b568;
-  }
-  .low-stock-summary {
-    background: #2a2211;
-    border-color: #4a3a18;
-    color: #e0b568;
-  }
-}
 
 /* =========================================================
    Avisos al abrir la app (respaldo / pagos del día)

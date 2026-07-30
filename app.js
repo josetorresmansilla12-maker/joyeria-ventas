@@ -13,7 +13,6 @@
   var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
   var JEWEL_TYPES = ["Cadena", "Anillo", "Conjunto", "Colgante", "Pulsera", "Aros", "Charms", "Collar", "Otro"];
   var BACKUP_WHATSAPP_NUMBER = "+56952479479";
-  var LOW_STOCK_THRESHOLD = 2;
 
   var editingSaleId = null;
   var editingAbonoId = null;
@@ -2713,7 +2712,6 @@
   var invStockList = document.getElementById("inv-stock-list");
   var invStockEmpty = document.getElementById("inv-stock-empty");
   var invStockTotal = document.getElementById("inv-stock-total");
-  var invLowStockSummary = document.getElementById("inv-low-stock-summary");
   var invSoldSection = document.getElementById("inv-sold-section");
   var invSoldList = document.getElementById("inv-sold-list");
   var invSoldEmpty = document.getElementById("inv-sold-empty");
@@ -2977,13 +2975,6 @@
     stockEl.textContent = "Stock: " + stock + (stock === 1 ? " unidad disponible" : " unidades disponibles");
     body.appendChild(stockEl);
 
-    if (stock > 0 && stock <= LOW_STOCK_THRESHOLD) {
-      var lowStockEl = document.createElement("div");
-      lowStockEl.className = "low-stock-badge";
-      lowStockEl.textContent = "⚠️ Stock bajo";
-      body.appendChild(lowStockEl);
-    }
-
     var actions = document.createElement("div");
     actions.className = "inv-card-actions";
 
@@ -3105,11 +3096,8 @@
     var soldRows = [];
     var stockTotal = 0;
     var soldTotal = 0;
-    var lowStockCount = 0;
 
     inventarioStore.forEach(function (item) {
-      var itemStock = Number(item.stock) || 0;
-      if (itemStock > 0 && itemStock <= LOW_STOCK_THRESHOLD) lowStockCount += 1;
       stockTotal += (Number(item.stock) || 0) * (Number(item.saleValue) || 0);
       (item.soldUnits || []).forEach(function (unit) {
         soldTotal += Number(unit.value) || 0;
@@ -3148,11 +3136,6 @@
 
     invStockTotal.textContent = formatCurrency(stockTotal);
     invSoldTotal.textContent = formatCurrency(soldTotal);
-
-    invLowStockSummary.classList.toggle("hidden", lowStockCount === 0);
-    if (lowStockCount > 0) {
-      invLowStockSummary.textContent = "⚠️ " + lowStockCount + (lowStockCount === 1 ? " artículo con stock bajo (" : " artículos con stock bajo (") + LOW_STOCK_THRESHOLD + " unidad(es) o menos).";
-    }
   }
 
   invFilterInput.addEventListener("input", renderInventario);
@@ -3198,6 +3181,8 @@
   var estadTopTipoMeta = document.getElementById("estad-top-tipo-meta");
   var estadMargenTotal = document.getElementById("estad-margen-total");
   var estadMargenMeta = document.getElementById("estad-margen-meta");
+  var estadDescuentosTotal = document.getElementById("estad-descuentos-total");
+  var estadDescuentosMeta = document.getElementById("estad-descuentos-meta");
 
   // Margen de ganancia real del negocio: solo se puede calcular sobre
   // artículos que salieron del inventario (ahí es donde vive el costo de
@@ -3366,6 +3351,13 @@
     estadMargenMeta.textContent = margin.count > 0
       ? margin.count + " unidad(es) con costo registrado (solo artículos del inventario)"
       : "Sin artículos del inventario vendidos en este periodo";
+
+    var discountedSales = ventas.filter(function (s) { return (Number(s.discountAmount) || 0) > 0; });
+    var totalDescuentos = discountedSales.reduce(function (sum, s) { return sum + (Number(s.discountAmount) || 0); }, 0);
+    estadDescuentosTotal.textContent = formatCurrency(totalDescuentos);
+    estadDescuentosMeta.textContent = discountedSales.length > 0
+      ? discountedSales.length + (discountedSales.length === 1 ? " venta con descuento" : " ventas con descuento")
+      : "Sin descuentos aplicados en este periodo";
   }
 
   function renderAll() {
