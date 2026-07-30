@@ -144,6 +144,7 @@
     if (!item) return;
 
     editingInvId = id;
+    currentPendingPhotoEntryId = null;
     invIdInput.value = id;
     invCategorySelect.value = JEWEL_TYPES.indexOf(item.category) !== -1 ? item.category : "Otro";
     invCategoryOtherField.classList.toggle("hidden", invCategorySelect.value !== "Otro");
@@ -165,7 +166,11 @@
     invForm.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  cancelEditInvBtn.addEventListener("click", resetInvForm);
+  cancelEditInvBtn.addEventListener("click", function () {
+    var wasAssigningPendingPhoto = !!currentPendingPhotoEntryId;
+    resetInvForm();
+    if (wasAssigningPendingPhoto) showInvPendingPhotosPanel();
+  });
 
   invForm.addEventListener("submit", function (e) {
     e.preventDefault();
@@ -229,12 +234,14 @@
 
     if (saveInventario(inventario)) {
       invPhotoPicker.commit().then(renderAll);
+      var wasAssigningPendingPhoto = !!currentPendingPhotoEntryId;
       if (currentPendingPhotoEntryId) {
         removePendingPhotoEntry(currentPendingPhotoEntryId);
         renderPendingPhotos();
       }
       resetInvForm();
       renderAll();
+      if (wasAssigningPendingPhoto) showInvPendingPhotosPanel();
     }
   });
 

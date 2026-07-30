@@ -28,12 +28,7 @@
     downloadFile(filename, JSON.stringify(backup, null, 2), "application/json");
     markBackupDone();
     renderAppAlerts();
-    showToast("Respaldo guardado el " + nowDisplayDateTime() + ". Abriendo WhatsApp para enviarlo...");
-
-    var waMessage = "📎 Respaldo de la joyería — guardado el " + nowDisplayDateTime() +
-      ". Toca el clip 📎 aquí en WhatsApp y adjunta el archivo que se acaba de descargar (\"" + filename + "\", en Descargas).";
-    var waUrl = whatsappUrl(BACKUP_WHATSAPP_NUMBER, waMessage);
-    if (waUrl) window.open(waUrl, "_blank");
+    showToast("Respaldo guardado el " + nowDisplayDateTime() + ".");
   });
 
   var pendingImportData = null;

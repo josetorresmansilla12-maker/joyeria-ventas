@@ -12,7 +12,6 @@
 
   var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
   var JEWEL_TYPES = ["Cadena", "Anillo", "Conjunto", "Colgante", "Pulsera", "Aros", "Charms", "Collar", "Otro"];
-  var BACKUP_WHATSAPP_NUMBER = "+56952479479";
   var STALE_STOCK_DAYS = 60; // días sin venderse ninguna unidad para avisar
   var INACTIVE_CLIENT_DAYS = 90; // días sin comprar para considerar a un cliente inactivo
 

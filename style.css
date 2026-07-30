@@ -2035,6 +2035,14 @@ td.col-actions {
   margin-top: 10px;
 }
 
+/* En pantallas de computador, miniaturas ~18% más grandes que en celular. */
+@media (min-width: 900px) {
+  .pending-photos-grid {
+    grid-template-columns: repeat(auto-fill, minmax(151px, 1fr));
+    gap: 16px;
+  }
+}
+
 .pending-photo-card {
   position: relative;
   display: flex;
