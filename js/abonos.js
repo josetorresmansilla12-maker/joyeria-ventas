@@ -219,7 +219,7 @@
     header.appendChild(valueEl);
     card.appendChild(header);
 
-    var reminderMessage = showPending ? buildDebtReminderMessage(clientName, debt.pending) : null;
+    var reminderMessage = showPending ? buildDebtReminderMessage(clientName) : null;
     var contactRow = buildClientContactRow(clientName, reminderMessage);
     if (contactRow) card.appendChild(contactRow);
 

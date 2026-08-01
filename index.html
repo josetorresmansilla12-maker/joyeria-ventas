@@ -6,7 +6,7 @@
 <title>Registro de Ventas — Joyería</title>
 <link rel="stylesheet" href="style.css" />
 <link rel="manifest" href="manifest.json" />
-<meta name="theme-color" content="#3a8fc7" />
+<meta name="theme-color" content="#b8577a" />
 <link rel="icon" href="favicon-32.png" sizes="32x32" />
 <link rel="apple-touch-icon" href="icon-apple-touch.png" />
 </head>
@@ -295,7 +295,7 @@
       <nav class="inv-store-tabs" id="inv-store-tabs">
         <button type="button" class="inv-store-btn active" id="inv-store-nancy-btn" data-store="nancy">Inventario Nancy</button>
         <button type="button" class="inv-store-btn" id="inv-store-rosa-btn" data-store="rosa">Inventario Sra Rosa</button>
-        <button type="button" class="inv-store-btn pending-photos-tab-btn" id="inv-pending-photos-btn">📸 Fotos sin ingresar<span id="pending-photos-count" class="pending-photos-count hidden"></span></button>
+        <button type="button" class="inv-store-btn pending-photos-tab-btn" id="inv-pending-photos-btn">📸 Artículos pendientes de ingreso<span id="pending-photos-count" class="pending-photos-count hidden"></span></button>
       </nav>
 
       <section id="inv-pending-photos-panel" class="pending-photos-panel hidden">
@@ -312,7 +312,7 @@
         </div>
         <p id="pending-photos-processing" class="pending-photos-hint hidden">Procesando fotos…</p>
         <div id="pending-photos-grid" class="pending-photos-grid"></div>
-        <p id="pending-photos-empty" class="empty-state hidden">No hay fotos pendientes por ingresar. ¡Saca la primera arriba! 👆</p>
+        <p id="pending-photos-empty" class="empty-state hidden">No hay artículos pendientes de ingreso. ¡Saca la primera foto arriba! 👆</p>
       </section>
 
       <div id="inv-store-content">
@@ -477,6 +477,11 @@
           <span class="card-label">Descuentos otorgados</span>
           <span class="card-value" id="estad-descuentos-total">$0</span>
           <span class="card-sublabel" id="estad-descuentos-meta"></span>
+        </div>
+        <div class="card">
+          <span class="card-label">Vendido de Sra Rosa</span>
+          <span class="card-value" id="estad-rosa-vendido-total">$0</span>
+          <span class="card-sublabel" id="estad-rosa-vendido-meta"></span>
         </div>
       </section>
 

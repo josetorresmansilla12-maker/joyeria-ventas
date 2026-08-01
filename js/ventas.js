@@ -317,6 +317,73 @@
     valueField.appendChild(valueInput);
     rowEl.appendChild(valueField);
 
+    // --- ¿También agregar esta joya al inventario? (solo si no viene ya del inventario) ---
+    var addToInvWrap = document.createElement("div");
+    addToInvWrap.className = "field add-to-inv-field";
+
+    var addToInvLabel = document.createElement("label");
+    addToInvLabel.className = "add-to-inv-checkbox-label";
+    var addToInvCheckbox = document.createElement("input");
+    addToInvCheckbox.type = "checkbox";
+    addToInvCheckbox.className = "item-add-to-inv";
+    addToInvLabel.appendChild(addToInvCheckbox);
+    addToInvLabel.appendChild(document.createTextNode(" ➕ También agregar esta joya al inventario"));
+    addToInvWrap.appendChild(addToInvLabel);
+
+    var addToInvDetails = document.createElement("div");
+    addToInvDetails.className = "add-to-inv-details hidden";
+
+    var addToInvStoreToggle = document.createElement("div");
+    addToInvStoreToggle.className = "add-to-inv-store-toggle";
+    var addToInvStore = "nancy";
+
+    var addToInvNancyBtn = document.createElement("button");
+    addToInvNancyBtn.type = "button";
+    addToInvNancyBtn.className = "add-to-inv-store-btn active";
+    addToInvNancyBtn.textContent = "Nancy";
+    var addToInvRosaBtn = document.createElement("button");
+    addToInvRosaBtn.type = "button";
+    addToInvRosaBtn.className = "add-to-inv-store-btn";
+    addToInvRosaBtn.textContent = "Sra Rosa";
+    addToInvNancyBtn.addEventListener("click", function () {
+      addToInvStore = "nancy";
+      addToInvNancyBtn.classList.add("active");
+      addToInvRosaBtn.classList.remove("active");
+    });
+    addToInvRosaBtn.addEventListener("click", function () {
+      addToInvStore = "rosa";
+      addToInvRosaBtn.classList.add("active");
+      addToInvNancyBtn.classList.remove("active");
+    });
+    addToInvStoreToggle.appendChild(addToInvNancyBtn);
+    addToInvStoreToggle.appendChild(addToInvRosaBtn);
+    addToInvDetails.appendChild(addToInvStoreToggle);
+
+    var addToInvPurchaseField = document.createElement("div");
+    addToInvPurchaseField.className = "field";
+    var addToInvPurchaseLabel = document.createElement("label");
+    addToInvPurchaseLabel.textContent = "Valor de compra";
+    var addToInvPurchaseHint = document.createElement("span");
+    addToInvPurchaseHint.className = "label-hint";
+    addToInvPurchaseHint.textContent = "(opcional)";
+    addToInvPurchaseLabel.appendChild(addToInvPurchaseHint);
+    var addToInvPurchaseInput = document.createElement("input");
+    addToInvPurchaseInput.type = "number";
+    addToInvPurchaseInput.className = "item-add-to-inv-purchase";
+    addToInvPurchaseInput.placeholder = "Ej: 8000";
+    addToInvPurchaseInput.min = "0";
+    addToInvPurchaseInput.step = "1";
+    addToInvPurchaseField.appendChild(addToInvPurchaseLabel);
+    addToInvPurchaseField.appendChild(addToInvPurchaseInput);
+    addToInvDetails.appendChild(addToInvPurchaseField);
+
+    addToInvWrap.appendChild(addToInvDetails);
+    rowEl.appendChild(addToInvWrap);
+
+    addToInvCheckbox.addEventListener("change", function () {
+      addToInvDetails.classList.toggle("hidden", !addToInvCheckbox.checked);
+    });
+
     // --- Wire up the inventory picker on the scoped root ---
     var picker = createInventoryPickerScoped(rowEl,
       function (item) {
@@ -325,9 +392,13 @@
         if (categorySelect.value === "Otro") otherInput.value = item.categoryOther || "";
         if (!modeloInput.value) modeloInput.value = item.modelo || "";
         if (!valueInput.value) valueInput.value = item.saleValue;
+        addToInvCheckbox.checked = false;
+        addToInvDetails.classList.add("hidden");
+        addToInvWrap.classList.add("hidden");
         updateSaleTotal();
       },
       function () {
+        addToInvWrap.classList.remove("hidden");
         updateSaleTotal();
       }
     );
@@ -360,7 +431,10 @@
         modelo: modeloInput.value.trim(),
         saleValue: Number(valueInput.value) || 0,
         inventoryId: picker.getId(),
-        jewelName: modeloInput.value.trim()
+        jewelName: modeloInput.value.trim(),
+        addToInventory: !picker.getId() && addToInvCheckbox.checked,
+        addToInventoryStore: addToInvStore,
+        addToInventoryPurchaseValue: Number(addToInvPurchaseInput.value) || 0
       };
     }
 
@@ -372,6 +446,9 @@
       valueInput.value = item.saleValue || "";
       if (item.inventoryId) {
         picker.selectById(item.inventoryId);
+        addToInvWrap.classList.add("hidden");
+      } else {
+        addToInvWrap.classList.remove("hidden");
       }
       updateSaleTotal();
     }
@@ -548,6 +625,39 @@
     if (!validateSaleForm(saleDate, buyerName)) return;
 
     var items = saleItemRows.map(function (row) { return row.getValues(); });
+
+    // Artículos marcados "también agregar al inventario": se crean primero,
+    // así la venta queda vinculada desde el principio (mismo camino que un
+    // artículo elegido del inventario: descuenta stock y suma al historial).
+    var inventarioForCreate = null;
+    items.forEach(function (item) {
+      if (!item.addToInventory || item.inventoryId) return;
+      if (!inventarioForCreate) inventarioForCreate = loadInventario();
+      var newInvItem = {
+        id: uid(),
+        category: item.category,
+        categoryOther: item.categoryOther,
+        modelo: item.modelo,
+        provider: "",
+        store: item.addToInventoryStore === "rosa" ? "rosa" : "nancy",
+        purchaseValue: item.addToInventoryPurchaseValue || 0,
+        saleValue: item.saleValue,
+        stock: 1,
+        photoId: null,
+        soldUnits: [],
+        priceHistory: [],
+        createdAt: Date.now()
+      };
+      inventarioForCreate.push(newInvItem);
+      item.inventoryId = newInvItem.id;
+    });
+    if (inventarioForCreate) saveInventario(inventarioForCreate);
+    items.forEach(function (item) {
+      delete item.addToInventory;
+      delete item.addToInventoryStore;
+      delete item.addToInventoryPurchaseValue;
+    });
+
     var subtotal = items.reduce(function (s, i) { return s + (Number(i.saleValue) || 0); }, 0);
     var discountType = getDiscountType();
     var discountValue = discountType === "percent" ? Number(discountPercentInput.value) || 0

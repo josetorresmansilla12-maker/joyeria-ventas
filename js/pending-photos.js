@@ -18,7 +18,7 @@
 
   function addPendingPhotoEntry(photoId) {
     var list = loadPendingPhotos();
-    var entry = { id: uid(), photoId: photoId, createdAt: Date.now() };
+    var entry = { id: uid(), photoId: photoId, store: "nancy", createdAt: Date.now() };
     list.push(entry);
     savePendingPhotos(list);
     return entry;
@@ -27,6 +27,17 @@
   function removePendingPhotoEntry(entryId) {
     var list = loadPendingPhotos().filter(function (p) { return p.id !== entryId; });
     savePendingPhotos(list);
+  }
+
+  // Cambia a qué inventario (Nancy o Sra Rosa) irá un artículo pendiente,
+  // sin necesidad de abrir el formulario — se elige de un vistazo en la tarjeta.
+  function setPendingPhotoStore(entryId, store) {
+    var list = loadPendingPhotos();
+    var found = list.find(function (p) { return p.id === entryId; });
+    if (!found) return;
+    found.store = store === "rosa" ? "rosa" : "nancy";
+    savePendingPhotos(list);
+    renderPendingPhotos();
   }
 
   var pendingPhotoCaptureInput = document.getElementById("pending-photo-capture-input");
@@ -97,6 +108,33 @@
     img.alt = "Foto pendiente por ingresar";
     card.appendChild(img);
 
+    var storeToggle = document.createElement("div");
+    storeToggle.className = "pending-photo-store-toggle";
+
+    var entryStore = entry.store === "rosa" ? "rosa" : "nancy";
+
+    var nancyBtn = document.createElement("button");
+    nancyBtn.type = "button";
+    nancyBtn.className = "pending-photo-store-btn" + (entryStore === "nancy" ? " active" : "");
+    nancyBtn.textContent = "Nancy";
+    nancyBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      setPendingPhotoStore(entry.id, "nancy");
+    });
+    storeToggle.appendChild(nancyBtn);
+
+    var rosaBtn = document.createElement("button");
+    rosaBtn.type = "button";
+    rosaBtn.className = "pending-photo-store-btn" + (entryStore === "rosa" ? " active" : "");
+    rosaBtn.textContent = "Sra Rosa";
+    rosaBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      setPendingPhotoStore(entry.id, "rosa");
+    });
+    storeToggle.appendChild(rosaBtn);
+
+    card.appendChild(storeToggle);
+
     var discardBtn = document.createElement("button");
     discardBtn.type = "button";
     discardBtn.className = "pending-photo-discard";
@@ -143,13 +181,13 @@
     pendingPhotosCountEl.textContent = entries.length > 0 ? " (" + entries.length + ")" : "";
   }
 
-  // Carga la foto elegida en el formulario de "Agregar al inventario" (la
-  // misma pestaña Nancy/Sra Rosa que ya estaba activa) para que solo falte
-  // completar tipo, modelo y precios.
+  // Carga la foto elegida en el formulario de "Agregar al inventario", en la
+  // tienda que se haya marcado en la tarjeta (Nancy por defecto), para que
+  // solo falte completar tipo, modelo y precios.
   function usePendingPhotoInForm(entry) {
     currentPendingPhotoEntryId = entry.id;
     invPhotoPicker.set(entry.photoId);
-    showInvStoreContent();
+    setInvStore(entry.store === "rosa" ? "rosa" : "nancy");
     invForm.scrollIntoView({ behavior: "smooth", block: "start" });
     invModeloInput.focus();
     showToast("Foto cargada. Completa los datos y guarda para agregarla al inventario.");

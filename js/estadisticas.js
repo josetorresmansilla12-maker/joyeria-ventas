@@ -15,6 +15,8 @@
   var estadMargenMeta = document.getElementById("estad-margen-meta");
   var estadDescuentosTotal = document.getElementById("estad-descuentos-total");
   var estadDescuentosMeta = document.getElementById("estad-descuentos-meta");
+  var estadRosaVendidoTotal = document.getElementById("estad-rosa-vendido-total");
+  var estadRosaVendidoMeta = document.getElementById("estad-rosa-vendido-meta");
   var estadTrendRangeSelect = document.getElementById("estad-trend-range");
   var estadTrendChartEl = document.getElementById("estad-trend-chart");
   var MESES_ABBR = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -125,6 +127,27 @@
       (item.soldUnits || []).forEach(function (unit) {
         if (periodFilter === "all" || monthKey(unit.date) === periodFilter) {
           total += (Number(unit.value) || 0) - (Number(item.purchaseValue) || 0);
+          count += 1;
+        }
+      });
+    });
+    return { total: total, count: count };
+  }
+
+  // Valor total vendido (no ganancia) de artículos cuyo inventario real es de
+  // la Sra Rosa — para rendirle cuentas por el valor de venta de sus joyas.
+  // Se basa únicamente en el campo "store" del artículo (a qué inventario
+  // pertenece de verdad), nunca en el texto libre "proveedor": una joya del
+  // inventario de Nancy con proveedor "Sra Rosa" no cuenta aquí.
+  function computeRosaSoldValue(periodFilter) {
+    var inventario = loadInventario();
+    var total = 0;
+    var count = 0;
+    inventario.forEach(function (item) {
+      if ((item.store || "nancy") !== "rosa") return;
+      (item.soldUnits || []).forEach(function (unit) {
+        if (periodFilter === "all" || monthKey(unit.date) === periodFilter) {
+          total += Number(unit.value) || 0;
           count += 1;
         }
       });
@@ -356,6 +379,12 @@
     estadDescuentosMeta.textContent = discountedSales.length > 0
       ? discountedSales.length + (discountedSales.length === 1 ? " venta con descuento" : " ventas con descuento")
       : "Sin descuentos aplicados en este periodo";
+
+    var rosaVendido = computeRosaSoldValue(currentEstadPeriod);
+    estadRosaVendidoTotal.textContent = formatCurrency(rosaVendido.total);
+    estadRosaVendidoMeta.textContent = rosaVendido.count > 0
+      ? rosaVendido.count + (rosaVendido.count === 1 ? " unidad vendida del inventario de Sra Rosa" : " unidades vendidas del inventario de Sra Rosa")
+      : "Sin ventas del inventario de Sra Rosa en este periodo";
 
     renderTrendChart();
   }

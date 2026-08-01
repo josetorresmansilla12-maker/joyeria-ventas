@@ -168,6 +168,7 @@
         importedPendingPhotos.forEach(function (item) {
           if (!item.id || existingPendingIds.has(item.id)) item.id = uid();
           if (!item.createdAt) item.createdAt = Date.now();
+          item.store = item.store === "rosa" ? "rosa" : "nancy";
           item.photoId = remapPhotoId(item.photoId);
           existingPendingIds.add(item.id);
         });
@@ -185,7 +186,7 @@
           "El archivo contiene " + importedVentas.length + " venta(s), " +
           importedAbonos.length + " abono(s), " + importedInventario.length +
           " artículo(s) de inventario" +
-          (importedPendingPhotos.length > 0 ? " y " + importedPendingPhotos.length + " foto(s) sin ingresar" : "") +
+          (importedPendingPhotos.length > 0 ? " y " + importedPendingPhotos.length + " artículo(s) pendiente(s) de ingreso" : "") +
           ". Se mezclarán con los datos actuales sin borrar nada existente. ¿Confirmar importación?";
         document.getElementById("import-confirm-modal").classList.remove("hidden");
       } catch (err) {
@@ -216,7 +217,7 @@
       renderAll();
       renderPendingPhotos();
       showToast("Se importaron " + d.counts.ventas + " venta(s), " + d.counts.abonos + " abono(s), " + d.counts.inventario + " artículo(s)" +
-        (d.counts.pendingPhotos > 0 ? " y " + d.counts.pendingPhotos + " foto(s) sin ingresar" : "") + ".");
+        (d.counts.pendingPhotos > 0 ? " y " + d.counts.pendingPhotos + " artículo(s) pendiente(s) de ingreso" : "") + ".");
     }
   });
 

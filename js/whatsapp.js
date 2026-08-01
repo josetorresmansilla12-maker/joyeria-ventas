@@ -91,9 +91,9 @@
     return btn;
   }
 
-  function buildDebtReminderMessage(clientName, pendingAmount) {
-    return "Hola " + clientName + ", ¿cómo estás? Espero estés bien. Le recuerdo que tiene una deuda pendiente de " +
-      formatCurrency(pendingAmount) + " 😊. Este es un mensaje generado automáticamente.";
+  function buildDebtReminderMessage(clientName) {
+    return "Hola " + clientName + ", ¿cómo está? Espero que esté bien. Le consulto por el abono pendiente. " +
+      "(Este es un mensaje enviado automáticamente por el software del emprendimiento).";
   }
 
   // Comprobante de venta: se ofrece enviar por WhatsApp justo al terminar de registrar una venta nueva.
@@ -111,10 +111,11 @@
     lines.push("💰 Total: " + formatCurrency(sale.saleValue));
     lines.push("🧾 Tipo de venta: " + ((sale.saleType || "contado") === "cuotas" ? "En cuotas" : "Contado"));
     if ((sale.saleType || "contado") === "cuotas") {
-      lines.push("🔔 Cuando se acerque la fecha de pago, te enviaremos un recordatorio automáticamente.");
+      lines.push("🔔 Cuando se acerque o llegue la fecha de pago, se enviará un mensaje automático por el mismo sistema.");
     }
     lines.push("");
     lines.push("¡Gracias por tu confianza! ✨");
+    lines.push("Este mensaje fue enviado automáticamente por el software del emprendimiento.");
     return lines.join("\n");
   }
 

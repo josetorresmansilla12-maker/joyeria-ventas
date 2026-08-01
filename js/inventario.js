@@ -305,6 +305,27 @@
     return details;
   }
 
+  // Agrega una foto a un artículo que quedó sin foto al ingresarlo, sin pasar
+  // por "Editar" — comprime igual que el resto de las fotos de la app.
+  function addPhotoToInvItem(itemId, file) {
+    compressImage(file).then(function (dataUrl) {
+      var photoId = uid();
+      photoCache[photoId] = dataUrl;
+      return savePhotoToDb(photoId, dataUrl).then(function () {
+        var inventario = loadInventario();
+        var item = inventario.find(function (i) { return i.id === itemId; });
+        if (!item) return;
+        item.photoId = photoId;
+        if (saveInventario(inventario)) {
+          renderAll();
+          showToast("Foto agregada.");
+        }
+      });
+    }).catch(function () {
+      showToast("No se pudo procesar la foto.");
+    });
+  }
+
   function buildInvCard(item) {
     var card = document.createElement("div");
     card.className = "inv-card";
@@ -320,10 +341,37 @@
       });
       card.appendChild(img);
     } else {
+      var placeholderWrap = document.createElement("div");
+      placeholderWrap.className = "inv-card-placeholder-wrap";
+
       var ph = document.createElement("span");
       ph.className = "inv-card-placeholder";
       ph.textContent = "💎";
-      card.appendChild(ph);
+      placeholderWrap.appendChild(ph);
+
+      var addPhotoInput = document.createElement("input");
+      addPhotoInput.type = "file";
+      addPhotoInput.accept = "image/*";
+      addPhotoInput.className = "hidden";
+      addPhotoInput.addEventListener("change", function (e) {
+        var file = e.target.files[0];
+        e.target.value = "";
+        if (file) addPhotoToInvItem(item.id, file);
+      });
+
+      var addPhotoBtn = document.createElement("button");
+      addPhotoBtn.type = "button";
+      addPhotoBtn.className = "inv-card-add-photo-btn";
+      addPhotoBtn.setAttribute("aria-label", "Agregar foto a este artículo");
+      addPhotoBtn.title = "Agregar foto";
+      addPhotoBtn.textContent = "+";
+      addPhotoBtn.addEventListener("click", function () {
+        addPhotoInput.click();
+      });
+
+      placeholderWrap.appendChild(addPhotoBtn);
+      placeholderWrap.appendChild(addPhotoInput);
+      card.appendChild(placeholderWrap);
     }
 
     var body = document.createElement("div");
