@@ -12,6 +12,9 @@
     loadAbonos().forEach(function (a) {
       if (a.clientName) names.add(a.clientName);
     });
+    loadDeudasCliente().forEach(function (d) {
+      if (d.clientName) names.add(d.clientName);
+    });
 
     var sorted = Array.from(names).sort(function (a, b) {
       return a.localeCompare(b);

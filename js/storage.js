@@ -53,6 +53,12 @@
   function savePapelera(list) {
     return saveToStorage(PAPELERA_KEY, list);
   }
+  function loadDeudasCliente() {
+    return loadFromStorage(DEUDAS_CLIENTE_KEY);
+  }
+  function saveDeudasCliente(list) {
+    return saveToStorage(DEUDAS_CLIENTE_KEY, list);
+  }
 
   function saleItems(sale) {
     return Array.isArray(sale.items) ? sale.items : [];

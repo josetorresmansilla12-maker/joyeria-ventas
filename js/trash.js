@@ -12,7 +12,8 @@
     var messages = {
       inventario: "¿Mover este artículo del inventario a la papelera?",
       abono: "¿Eliminar este abono? La deuda del cliente aumentará de nuevo en ese monto.",
-      venta: "¿Mover este registro a la papelera?"
+      venta: "¿Mover este registro a la papelera?",
+      deudaCliente: "¿Mover esta deuda de cliente a la papelera? Sus abonos registrados se moverán con ella."
     };
     confirmMessage.textContent = messages[type] || messages.venta;
     confirmModal.classList.remove("hidden");
@@ -91,6 +92,17 @@
         saveInventario(inventario);
       }
       if (editingInvId === pendingDelete.id) resetInvForm();
+    } else if (pendingDelete.type === "deudaCliente") {
+      var deudas = loadDeudasCliente();
+      var dIdx = deudas.findIndex(function (d) {
+        return d.id === pendingDelete.id;
+      });
+      if (dIdx !== -1) {
+        var removedDeuda = deudas.splice(dIdx, 1)[0];
+        trashedEntryId = addToTrash("deudaCliente", removedDeuda);
+        saveDeudasCliente(deudas);
+      }
+      if (editingDeudaId === pendingDelete.id) resetDeudaForm();
     }
 
     closeConfirmModal();
@@ -134,6 +146,9 @@
     if (entry.type === "abono") {
       return { icon: "💰", title: entry.data.clientName, meta: "Abono · " + formatCurrency(entry.data.amount) };
     }
+    if (entry.type === "deudaCliente") {
+      return { icon: "🧾", title: entry.data.clientName, meta: "Deuda de cliente · " + formatCurrency(entry.data.amount) };
+    }
     return { icon: "❓", title: "Registro", meta: "" };
   }
 
@@ -167,6 +182,10 @@
       var abonos = loadAbonos();
       abonos.push(entry.data);
       saveAbonos(abonos);
+    } else if (entry.type === "deudaCliente") {
+      var deudas = loadDeudasCliente();
+      deudas.push(entry.data);
+      saveDeudasCliente(deudas);
     }
 
     trash.splice(idx, 1);

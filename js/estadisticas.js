@@ -392,6 +392,7 @@
   function renderAll() {
     renderVentas();
     renderAbonos();
+    renderDeudasCliente();
     renderInventario();
     renderEstadisticas();
     renderAppAlerts();

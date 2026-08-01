@@ -27,6 +27,9 @@
     loadAbonos().forEach(function (a) {
       if (a.clientName && a.clientName.toLowerCase().indexOf(query) !== -1) names.add(a.clientName);
     });
+    loadDeudasCliente().forEach(function (d) {
+      if (d.clientName && d.clientName.toLowerCase().indexOf(query) !== -1) names.add(d.clientName);
+    });
 
     var sortedNames = Array.from(names).sort(function (a, b) {
       return a.localeCompare(b);
@@ -94,6 +97,19 @@
         debtSub.appendChild(debtTitle);
         debtSub.appendChild(buildClientDebtCard(name, debt, debt.pending > 0));
         group.appendChild(debtSub);
+      }
+
+      var deudasFor = loadDeudasCliente().filter(function (d) { return d.clientName === name; });
+      if (deudasFor.length > 0) {
+        var deudasSub = document.createElement("div");
+        deudasSub.className = "search-subsection";
+        var deudasTitle = document.createElement("h4");
+        deudasTitle.textContent = "Deudas registradas manualmente — " + deudasFor.length + (deudasFor.length === 1 ? " deuda" : " deudas");
+        deudasSub.appendChild(deudasTitle);
+        deudasFor.forEach(function (d) {
+          deudasSub.appendChild(buildDeudaCard(d, deudaBalance(d).pendiente > 0));
+        });
+        group.appendChild(deudasSub);
       }
 
       searchResultsList.appendChild(group);

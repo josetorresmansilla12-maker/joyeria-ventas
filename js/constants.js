@@ -6,6 +6,7 @@
   var INVENTARIO_KEY = "joyeria_inventario_v1";
   var PAPELERA_KEY = "joyeria_papelera_v1";
   var PENDING_PHOTOS_KEY = "joyeria_pending_photos_v1";
+  var DEUDAS_CLIENTE_KEY = "joyeria_deudas_cliente_v1";
   var LAST_BACKUP_KEY = "joyeria_last_backup_at";
   var VIP_CLIENTS_KEY = "joyeria_vip_clients_v1";
   var MIGRATION_FLAG_KEY = "joyeria_migrated_v2";
@@ -18,7 +19,8 @@
   var editingSaleId = null;
   var editingAbonoId = null;
   var editingInvId = null;
-  var pendingDelete = null; // { type: "venta" | "inventario" | "abono", id }
+  var editingDeudaId = null;
+  var pendingDelete = null; // { type: "venta" | "inventario" | "abono" | "deudaCliente", id }
   var currentInvStore = "nancy";
   var currentEstadPeriod = "all";
   var currentPendingPhotoEntryId = null; // foto pendiente que se está asignando en el formulario de inventario

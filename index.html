@@ -222,6 +222,47 @@
         <div id="ventas-months-wrapper"></div>
         <p id="empty-state" class="empty-state hidden">Aún no hay ventas registradas. ¡Agrega la primera arriba! 👆</p>
       </section>
+
+      <section class="form-section">
+        <h2 id="form-title-deuda">Agregar deuda de cliente</h2>
+        <p class="lede-hint">Para deudas antiguas o acumuladas: registra solo el monto total, sin detallar artículo por artículo. Queda separada de las ventas en cuotas y no se mezcla con otras deudas del mismo cliente.</p>
+        <form id="deuda-form" novalidate>
+          <input type="hidden" id="deuda-id" />
+
+          <div class="field">
+            <label for="deuda-client-name">Nombre del cliente</label>
+            <input type="text" id="deuda-client-name" list="known-names-list" placeholder="Ej: Camila Rojas" required />
+            <span class="error-msg" id="error-deuda-client-name"></span>
+          </div>
+
+          <div class="field">
+            <label for="deuda-amount">Monto de la deuda</label>
+            <input type="number" id="deuda-amount" placeholder="Ej: 50000" min="0" step="1" required />
+            <span class="error-msg" id="error-deuda-amount"></span>
+          </div>
+
+          <div class="field">
+            <label for="deuda-phone">Teléfono del cliente <span class="label-hint">(opcional)</span></label>
+            <div class="phone-input-group">
+              <select id="deuda-phone-prefix" class="phone-prefix-select">
+                <option value="+569">+569</option>
+                <option value="otro">Otro</option>
+              </select>
+              <input type="tel" id="deuda-phone" inputmode="numeric" placeholder="Ej: 12345678" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="deuda-notes">Notas / observaciones <span class="label-hint">(opcional)</span></label>
+            <input type="text" id="deuda-notes" placeholder="Ej: Deuda acumulada antes de usar la app" />
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="submit-deuda-btn" class="btn btn-primary">Registrar deuda</button>
+            <button type="button" id="cancel-edit-deuda-btn" class="btn btn-secondary hidden">Cancelar</button>
+          </div>
+        </form>
+      </section>
     </section>
 
     <!-- ===================== TAB: ABONOS ===================== -->
@@ -294,6 +335,40 @@
         <div id="abonos-paid-section" class="cuota-section hidden">
           <h3 class="cuota-section-title">✅ Cuentas al día</h3>
           <div id="abonos-paid-list"></div>
+        </div>
+      </section>
+
+      <section class="table-section">
+        <div class="table-header">
+          <h2>Deudas registradas manualmente</h2>
+        </div>
+        <p class="lede-hint">Deudas antiguas ingresadas como monto total desde la pestaña Ventas — cada una es independiente, con su propio saldo y sus propios abonos.</p>
+
+        <section class="summary-cards">
+          <div class="card">
+            <span class="card-label">Total registrado</span>
+            <span class="card-value" id="total-deudas-valor">$0</span>
+          </div>
+          <div class="card">
+            <span class="card-label">Por cobrar</span>
+            <span class="card-value" id="total-deudas-pendiente">$0</span>
+          </div>
+          <div class="card">
+            <span class="card-label">Total abonado</span>
+            <span class="card-value" id="total-deudas-abonado">$0</span>
+          </div>
+        </section>
+
+        <p id="deudas-empty-state" class="empty-state hidden">Aún no hay deudas registradas manualmente.</p>
+
+        <div id="deudas-debt-section" class="cuota-section hidden">
+          <h3 class="cuota-section-title">🔴 Con saldo pendiente</h3>
+          <div id="deudas-debt-list"></div>
+        </div>
+
+        <div id="deudas-paid-section" class="cuota-section hidden">
+          <h3 class="cuota-section-title">✅ Pagadas por completo</h3>
+          <div id="deudas-paid-list"></div>
         </div>
       </section>
     </section>
@@ -648,6 +723,7 @@
   <script src="js/inventory-picker.js"></script>
   <script src="js/ventas.js"></script>
   <script src="js/abonos.js"></script>
+  <script src="js/client-debts.js"></script>
   <script src="js/inventario.js"></script>
   <script src="js/pending-photos.js"></script>
   <script src="js/estadisticas.js"></script>
