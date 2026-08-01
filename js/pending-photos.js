@@ -29,17 +29,6 @@
     savePendingPhotos(list);
   }
 
-  // Cambia a qué inventario (Nancy o Sra Rosa) irá un artículo pendiente,
-  // sin necesidad de abrir el formulario — se elige de un vistazo en la tarjeta.
-  function setPendingPhotoStore(entryId, store) {
-    var list = loadPendingPhotos();
-    var found = list.find(function (p) { return p.id === entryId; });
-    if (!found) return;
-    found.store = store === "rosa" ? "rosa" : "nancy";
-    savePendingPhotos(list);
-    renderPendingPhotos();
-  }
-
   var pendingPhotoCaptureInput = document.getElementById("pending-photo-capture-input");
   var pendingPhotoUploadInput = document.getElementById("pending-photo-upload-input");
   var pendingPhotosProcessingEl = document.getElementById("pending-photos-processing");
@@ -49,6 +38,21 @@
   var invPendingPhotosBtn = document.getElementById("inv-pending-photos-btn");
   var invPendingPhotosPanel = document.getElementById("inv-pending-photos-panel");
   var invStoreContentEl = document.getElementById("inv-store-content");
+  var invPendingStoreField = document.getElementById("inv-pending-store-field");
+  var invPendingStoreNancyBtn = document.getElementById("inv-pending-store-nancy-btn");
+  var invPendingStoreRosaBtn = document.getElementById("inv-pending-store-rosa-btn");
+
+  invPendingStoreNancyBtn.addEventListener("click", function () { setInvStore("nancy"); });
+  invPendingStoreRosaBtn.addEventListener("click", function () { setInvStore("rosa"); });
+
+  // Mantiene sincronizado el selector Nancy/Sra Rosa de dentro del
+  // formulario con la tienda activa, y solo lo muestra mientras se está
+  // asignando datos a una foto pendiente (no en el alta/edición normal).
+  function updateInvPendingStoreField() {
+    invPendingStoreField.classList.toggle("hidden", !currentPendingPhotoEntryId);
+    invPendingStoreNancyBtn.classList.toggle("active", currentInvStore !== "rosa");
+    invPendingStoreRosaBtn.classList.toggle("active", currentInvStore === "rosa");
+  }
 
   // Comprime y guarda cada foto en IndexedDB una por una (no en paralelo,
   // para no sobrecargar celulares más antiguos con muchos canvas a la vez),
@@ -108,33 +112,6 @@
     img.alt = "Foto pendiente por ingresar";
     card.appendChild(img);
 
-    var storeToggle = document.createElement("div");
-    storeToggle.className = "pending-photo-store-toggle";
-
-    var entryStore = entry.store === "rosa" ? "rosa" : "nancy";
-
-    var nancyBtn = document.createElement("button");
-    nancyBtn.type = "button";
-    nancyBtn.className = "pending-photo-store-btn" + (entryStore === "nancy" ? " active" : "");
-    nancyBtn.textContent = "Nancy";
-    nancyBtn.addEventListener("click", function (e) {
-      e.stopPropagation();
-      setPendingPhotoStore(entry.id, "nancy");
-    });
-    storeToggle.appendChild(nancyBtn);
-
-    var rosaBtn = document.createElement("button");
-    rosaBtn.type = "button";
-    rosaBtn.className = "pending-photo-store-btn" + (entryStore === "rosa" ? " active" : "");
-    rosaBtn.textContent = "Sra Rosa";
-    rosaBtn.addEventListener("click", function (e) {
-      e.stopPropagation();
-      setPendingPhotoStore(entry.id, "rosa");
-    });
-    storeToggle.appendChild(rosaBtn);
-
-    card.appendChild(storeToggle);
-
     var discardBtn = document.createElement("button");
     discardBtn.type = "button";
     discardBtn.className = "pending-photo-discard";
@@ -181,16 +158,17 @@
     pendingPhotosCountEl.textContent = entries.length > 0 ? " (" + entries.length + ")" : "";
   }
 
-  // Carga la foto elegida en el formulario de "Agregar al inventario", en la
-  // tienda que se haya marcado en la tarjeta (Nancy por defecto), para que
-  // solo falte completar tipo, modelo y precios.
+  // Carga la foto elegida en el formulario de "Agregar al inventario" (Nancy
+  // por defecto) — ahí mismo, arriba del formulario, se puede elegir si es
+  // de Nancy o de Sra Rosa antes de completar tipo, modelo y precios.
   function usePendingPhotoInForm(entry) {
     currentPendingPhotoEntryId = entry.id;
     invPhotoPicker.set(entry.photoId);
     setInvStore(entry.store === "rosa" ? "rosa" : "nancy");
+    updateInvPendingStoreField();
     invForm.scrollIntoView({ behavior: "smooth", block: "start" });
     invModeloInput.focus();
-    showToast("Foto cargada. Completa los datos y guarda para agregarla al inventario.");
+    showToast("Foto cargada. Elige Nancy o Sra Rosa, completa los datos y guarda.");
   }
 
   function showInvStoreContent() {

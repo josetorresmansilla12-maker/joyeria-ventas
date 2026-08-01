@@ -78,6 +78,7 @@
     if (!editingInvId) {
       formTitleInv.textContent = "Agregar artículo al inventario " + storeLabel(currentInvStore);
     }
+    updateInvPendingStoreField();
     renderInventario();
   }
 
@@ -129,6 +130,7 @@
     invIdInput.value = "";
     editingInvId = null;
     currentPendingPhotoEntryId = null;
+    updateInvPendingStoreField();
     clearInvErrors();
     invCategoryOtherField.classList.add("hidden");
     invPhotoPicker.set(null);

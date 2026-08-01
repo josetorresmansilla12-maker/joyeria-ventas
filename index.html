@@ -175,6 +175,14 @@
             </div>
           </div>
 
+          <div class="field">
+            <label>¿Algún artículo de esta venta es de Nancy o de Sra Rosa? <span class="label-hint">(opcional — solo para artículos que no vienen del inventario)</span></label>
+            <div class="photo-buttons">
+              <button type="button" id="sale-store-nancy-btn" class="btn btn-outline sale-store-btn">Nancy</button>
+              <button type="button" id="sale-store-rosa-btn" class="btn btn-outline sale-store-btn">Sra Rosa</button>
+            </div>
+          </div>
+
           <div class="form-actions">
             <button type="submit" id="submit-btn" class="btn btn-primary">Agregar venta</button>
             <button type="button" id="cancel-edit-btn" class="btn btn-secondary hidden">Cancelar</button>
@@ -320,6 +328,14 @@
         <h2 id="form-title-inv">Agregar artículo al inventario</h2>
         <form id="inv-form" novalidate>
           <input type="hidden" id="inv-id" />
+
+          <div class="field hidden" id="inv-pending-store-field">
+            <label>¿A qué inventario pertenece?</label>
+            <div class="add-to-inv-store-toggle">
+              <button type="button" class="add-to-inv-store-btn active" id="inv-pending-store-nancy-btn">Nancy</button>
+              <button type="button" class="add-to-inv-store-btn" id="inv-pending-store-rosa-btn">Sra Rosa</button>
+            </div>
+          </div>
 
           <div class="field">
             <label for="inv-category">Tipo de joya</label>
