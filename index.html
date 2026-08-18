@@ -14,6 +14,8 @@
   <header class="app-header">
     <h1>💎 Registro de Ventas 💎</h1>
     <div class="header-actions">
+      <button type="button" id="undo-btn" class="btn btn-header" title="Deshacer">↶ Deshacer</button>
+      <button type="button" id="redo-btn" class="btn btn-header" title="Rehacer">↷ Rehacer</button>
       <button type="button" id="save-backup-btn" class="btn btn-header">💾 Guardar respaldo (.json)</button>
       <label for="import-file-input" class="btn btn-header file-label">📂 Importar respaldo (.json)</label>
       <input type="file" id="import-file-input" accept="application/json" class="hidden" />
@@ -713,6 +715,7 @@
   <script src="js/constants.js"></script>
   <script src="js/utils.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/undo.js"></script>
   <script src="js/photos.js"></script>
   <script src="js/whatsapp.js"></script>
   <script src="js/migrations.js"></script>

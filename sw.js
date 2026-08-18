@@ -4,7 +4,7 @@
 // solo se usa si el teléfono está sin conexión. Evita quedar "pegado"
 // en una versión vieja después de una actualización.
 
-var CACHE_NAME = "joyeria-cache-v4";
+var CACHE_NAME = "joyeria-cache-v5";
 var CORE_ASSETS = [
   "./",
   "./index.html",
@@ -15,6 +15,7 @@ var CORE_ASSETS = [
   "./js/constants.js",
   "./js/utils.js",
   "./js/storage.js",
+  "./js/undo.js",
   "./js/photos.js",
   "./js/whatsapp.js",
   "./js/migrations.js",
