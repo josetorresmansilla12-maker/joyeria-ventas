@@ -10,6 +10,9 @@
   var LAST_BACKUP_KEY = "joyeria_last_backup_at";
   var VIP_CLIENTS_KEY = "joyeria_vip_clients_v1";
   var MIGRATION_FLAG_KEY = "joyeria_migrated_v2";
+  var AUTO_BACKUP_KEY = "joyeria_autobackup_v1"; // { activo, cadaDias }
+  var SYNC_CONFIG_KEY = "joyeria_sync_config_v1"; // { firebaseConfig, code }
+  var SYNC_DEVICE_KEY = "joyeria_sync_device_v1"; // id aleatorio por dispositivo
 
   var MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
   var JEWEL_TYPES = ["Cadena", "Anillo", "Conjunto", "Colgante", "Pulsera", "Aros", "Charms", "Collar", "Otro"];

@@ -34,6 +34,7 @@
     <button type="button" class="tab-btn" id="tab-abonos-btn" data-tab="abonos">Abonos</button>
     <button type="button" class="tab-btn" id="tab-inventario-btn" data-tab="inventario">Inventario</button>
     <button type="button" class="tab-btn" id="tab-estadisticas-btn" data-tab="estadisticas">Estadísticas</button>
+    <button type="button" class="tab-btn" id="tab-config-btn" data-tab="config">Configuración</button>
   </nav>
 
   <main class="container">
@@ -624,6 +625,72 @@
         <p id="estad-inactive-clients-empty" class="empty-state hidden">No hay clientes inactivos por ahora.</p>
       </section>
     </section>
+
+    <!-- ===================== TAB: CONFIGURACIÓN ===================== -->
+    <section id="tab-config" class="tab-panel hidden">
+      <!-- ---------- Respaldos ---------- -->
+      <section class="table-section" id="respaldo-section">
+        <div class="table-header">
+          <h2>💾 Respaldos</h2>
+        </div>
+        <p id="respaldo-estado" class="respaldo-estado"></p>
+
+        <div class="respaldo-config">
+          <label for="respaldo-frecuencia">Avisarme / respaldar cada</label>
+          <select id="respaldo-frecuencia">
+            <option value="1">1 día</option>
+            <option value="3" selected>3 días</option>
+            <option value="7">7 días</option>
+            <option value="15">15 días</option>
+          </select>
+        </div>
+
+        <p class="lede-hint" id="respaldo-auto-hint"></p>
+        <div class="respaldo-acciones">
+          <button type="button" id="respaldo-auto-btn" class="btn btn-primary btn-small">Activar respaldo automático</button>
+          <button type="button" id="respaldo-auto-off-btn" class="btn btn-secondary btn-small hidden">Desactivar</button>
+        </div>
+      </section>
+
+      <!-- ---------- Sincronización en la nube ---------- -->
+      <section class="table-section" id="sync-section">
+        <div class="table-header">
+          <h2>☁️ Sincronización entre teléfono y computador</h2>
+        </div>
+        <p id="sync-estado" class="respaldo-estado"></p>
+
+        <details id="sync-ayuda" class="sync-ayuda">
+          <summary>¿Cómo funciona? (léelo una vez)</summary>
+          <ol class="sync-pasos">
+            <li>La conexión a la nube <strong>ya viene lista</strong>: no tienes que configurar nada de Firebase.</li>
+            <li>Elige un <strong>código de sincronización</strong> (toca "Generar" o escribe uno tuyo largo) y toca <strong>Conectar</strong>.</li>
+            <li>En tu <strong>otro dispositivo</strong>, abre la app, escribe <strong>el mismo código</strong> y toca Conectar. ¡Listo, quedan sincronizados!</li>
+            <li>Desde ahí, cada cambio se guarda solo en la nube y aparece en el otro equipo en unos segundos.</li>
+            <li>Al conectar, si la nube ya tiene datos, este equipo los trae y reemplaza los suyos. Conecta primero el que tenga la información correcta.</li>
+          </ol>
+        </details>
+
+        <div class="field">
+          <label for="sync-config">Configuración de Firebase <span class="label-hint">(ya viene puesta — no necesitas tocarla)</span></label>
+          <textarea id="sync-config" rows="6" placeholder="Pega aquí el bloque firebaseConfig = { ... }"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="sync-code">Código de sincronización <span class="label-hint">(el mismo en ambos dispositivos)</span></label>
+          <div class="sync-code-row">
+            <input type="text" id="sync-code" placeholder="Tu código secreto" />
+            <button type="button" id="sync-generate-btn" class="btn btn-outline btn-small">Generar</button>
+          </div>
+          <span class="label-hint">Es tu contraseña de sincronización: quien lo tenga puede ver tus datos. No lo compartas.</span>
+        </div>
+
+        <div class="respaldo-acciones">
+          <button type="button" id="sync-connect-btn" class="btn btn-primary btn-small">Conectar</button>
+          <button type="button" id="sync-disconnect-btn" class="btn btn-secondary btn-small hidden">Desconectar</button>
+        </div>
+        <p class="lede-hint" id="sync-hint">Al conectar: si la nube ya tiene datos, este dispositivo los traerá y reemplazará los de aquí. Conecta primero el equipo que tiene la información correcta.</p>
+      </section>
+    </section>
   </main>
 
   <div id="toast" class="toast hidden"></div>
@@ -733,6 +800,7 @@
   <script src="js/alerts.js"></script>
   <script src="js/search.js"></script>
   <script src="js/backup.js"></script>
+  <script src="js/sync.js"></script>
   <script src="js/informe.js"></script>
   <script src="js/sale-receipt.js"></script>
   <script src="js/main.js"></script>

@@ -11,6 +11,8 @@
   --color-tint: #fbeef1;
   --color-danger: #b3453d;
   --color-danger-dark: #93362f;
+  --color-warning: #b3790a;
+  --color-warning-bg: #fbeecb;
   --radius: 10px;
   --shadow: 0 2px 8px rgba(58, 37, 48, 0.08);
 }
@@ -1494,6 +1496,8 @@ td.col-actions {
     --color-primary: #cc6f8c;
     --color-primary-dark: #e8a3b8;
     --color-tint: #3a2530;
+    --color-warning: #e8b34d;
+    --color-warning-bg: #3d2f12;
   }
   .field input {
     background: #18232a;
@@ -2200,4 +2204,101 @@ td.col-actions {
   .pending-photo-thumb {
     background: var(--color-border);
   }
+}
+
+/* ---------- Respaldos ---------- */
+.respaldo-estado {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--color-tint);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.respaldo-estado.ok {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.respaldo-estado.aviso {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.respaldo-config {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.respaldo-config select {
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.respaldo-acciones {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+/* ---------- Sincronización en la nube ---------- */
+#sync-config {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  resize: vertical;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.sync-code-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.sync-code-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+}
+
+.sync-ayuda {
+  margin-bottom: 14px;
+  background: var(--color-tint);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+}
+
+.sync-ayuda summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--color-primary-dark);
+}
+
+.sync-pasos {
+  margin: 10px 0 2px;
+  padding-left: 20px;
+}
+
+.sync-pasos li {
+  margin-bottom: 7px;
+  font-size: 0.9rem;
+  line-height: 1.45;
 }

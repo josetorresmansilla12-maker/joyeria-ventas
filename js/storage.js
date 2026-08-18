@@ -14,6 +14,29 @@
     }
   }
 
+  function loadObjectFromStorage(key) {
+    try {
+      var raw = localStorage.getItem(key);
+      if (!raw) return {};
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch (e) {
+      console.error("No se pudieron leer los datos guardados:", e);
+      return {};
+    }
+  }
+
+  function saveObjectToStorage(key, obj) {
+    try {
+      if (typeof registrarPasoDeshacer === "function") registrarPasoDeshacer(key);
+      localStorage.setItem(key, JSON.stringify(obj));
+      return true;
+    } catch (e) {
+      console.error("Error al guardar:", e);
+      return false;
+    }
+  }
+
   function saveToStorage(key, list) {
     try {
       // Antes de escribir, se guarda una foto de cómo estaban los datos (ver

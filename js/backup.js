@@ -15,8 +15,8 @@
     return map;
   }
 
-  document.getElementById("save-backup-btn").addEventListener("click", function () {
-    var backup = {
+  function buildBackupPayload() {
+    return JSON.stringify({
       ventas: loadVentas(),
       abonos: loadAbonos(),
       inventario: loadInventario(),
@@ -24,9 +24,12 @@
       deudasCliente: loadDeudasCliente(),
       fotos: buildFotosMapForBackup(),
       exportedAt: new Date().toISOString()
-    };
+    }, null, 2);
+  }
+
+  document.getElementById("save-backup-btn").addEventListener("click", function () {
     var filename = "joyeria_respaldo_" + todayStamp() + "_" + nowTimeStamp() + ".json";
-    downloadFile(filename, JSON.stringify(backup, null, 2), "application/json");
+    downloadFile(filename, buildBackupPayload(), "application/json");
     markBackupDone();
     renderAppAlerts();
     showToast("Respaldo guardado el " + nowDisplayDateTime() + ".");
@@ -296,16 +299,7 @@
     if (!pendingReset) return;
     document.getElementById("reset-confirm-modal").classList.add("hidden");
 
-    var backup = {
-      ventas: loadVentas(),
-      abonos: loadAbonos(),
-      inventario: loadInventario(),
-      pendingPhotos: loadPendingPhotos(),
-      deudasCliente: loadDeudasCliente(),
-      fotos: buildFotosMapForBackup(),
-      exportedAt: new Date().toISOString()
-    };
-    downloadFile("joyeria_respaldo_cierre_" + todayStamp() + "_" + nowTimeStamp() + ".json", JSON.stringify(backup, null, 2), "application/json");
+    downloadFile("joyeria_respaldo_cierre_" + todayStamp() + "_" + nowTimeStamp() + ".json", buildBackupPayload(), "application/json");
     markBackupDone();
 
     var photoIdsBeforeReset = collectPhotoIdsInUse();
@@ -334,5 +328,191 @@
       pendingReset = null;
       document.getElementById("reset-confirm-modal").classList.add("hidden");
     }
+  });
+
+  // =========================================================
+  // Respaldo automático
+  //
+  // El navegador no puede escribir archivos a escondidas: hay que elegir el
+  // archivo UNA vez y él guarda el permiso. Desde ahí sí se sobrescribe solo,
+  // sin preguntar nada. Eso solo existe en computador con Chrome o Edge; en
+  // el teléfono no hay forma, así que ahí queda el aviso con la fecha del
+  // último respaldo.
+  // =========================================================
+
+  var respaldoEstadoEl = document.getElementById("respaldo-estado");
+  var respaldoFrecuenciaSelect = document.getElementById("respaldo-frecuencia");
+  var respaldoAutoBtn = document.getElementById("respaldo-auto-btn");
+  var respaldoAutoOffBtn = document.getElementById("respaldo-auto-off-btn");
+  var respaldoAutoHint = document.getElementById("respaldo-auto-hint");
+
+  var IDB_NAME = "joyeria_respaldo";
+  var IDB_STORE = "handles";
+
+  function idbOpen() {
+    return new Promise(function (resolve, reject) {
+      var req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = function () { req.result.createObjectStore(IDB_STORE); };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+
+  function idbSet(key, value) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).put(value, key);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+
+  function idbGet(key) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(IDB_STORE, "readonly");
+        var req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = function () { resolve(req.result || null); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+
+  function soportaRespaldoAutomatico() {
+    return typeof window.showSaveFilePicker === "function";
+  }
+
+  function loadAutoBackupConfig() {
+    var cfg = loadObjectFromStorage(AUTO_BACKUP_KEY);
+    return { activo: !!cfg.activo, cadaDias: Number(cfg.cadaDias) || 3 };
+  }
+
+  function saveAutoBackupConfig(cfg) {
+    saveObjectToStorage(AUTO_BACKUP_KEY, cfg);
+  }
+
+  function lastBackupDisplay() {
+    var raw = localStorage.getItem(LAST_BACKUP_KEY);
+    if (!raw) return null;
+    var d = new Date(Number(raw));
+    var fecha = String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
+    var hora = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    return fecha + " a las " + hora;
+  }
+
+  function escribirRespaldoEnArchivo(handle) {
+    return handle.createWritable().then(function (writable) {
+      return writable.write(buildBackupPayload()).then(function () {
+        return writable.close();
+      });
+    }).then(function () {
+      markBackupDone();
+    });
+  }
+
+  function activarRespaldoAutomatico() {
+    if (!soportaRespaldoAutomatico()) {
+      alert("Este navegador no permite escribir el archivo solo. Funciona en el computador con Chrome o Edge. " +
+            "En el teléfono usa el botón \"Guardar respaldo\" cuando aparezca el aviso.");
+      return;
+    }
+    window.showSaveFilePicker({
+      suggestedName: "joyeria_respaldo.json",
+      types: [{ description: "Respaldo de Registro de Ventas", accept: { "application/json": [".json"] } }]
+    }).then(function (handle) {
+      return idbSet("archivo", handle).then(function () {
+        var cfg = loadAutoBackupConfig();
+        cfg.activo = true;
+        saveAutoBackupConfig(cfg);
+        return escribirRespaldoEnArchivo(handle);
+      });
+    }).then(function () {
+      renderRespaldoEstado();
+      renderAppAlerts();
+      showToast("Respaldo automático activado. Se guardará solo cada " + loadAutoBackupConfig().cadaDias + " día(s).");
+    }).catch(function () {
+      // El usuario canceló el selector de archivo: no hay nada que hacer.
+    });
+  }
+
+  function desactivarRespaldoAutomatico() {
+    var cfg = loadAutoBackupConfig();
+    cfg.activo = false;
+    saveAutoBackupConfig(cfg);
+    renderRespaldoEstado();
+    showToast("Respaldo automático desactivado.");
+  }
+
+  // Se llama al abrir la app: si toca respaldar y el permiso sigue vigente,
+  // escribe sin molestar. Si el navegador pide reconfirmar, no insiste: lo
+  // deja anotado en la pantalla de Respaldos.
+  function intentarRespaldoAutomatico() {
+    var cfg = loadAutoBackupConfig();
+    if (!cfg.activo || !soportaRespaldoAutomatico()) return;
+
+    var dias = daysSinceLastBackup();
+    if (dias !== null && dias < cfg.cadaDias) return;
+
+    idbGet("archivo").then(function (handle) {
+      if (!handle) return;
+      return handle.queryPermission({ mode: "readwrite" }).then(function (permiso) {
+        if (permiso !== "granted") {
+          renderRespaldoEstado(true);
+          return;
+        }
+        return escribirRespaldoEnArchivo(handle).then(function () {
+          renderRespaldoEstado();
+          renderAppAlerts();
+          showToast("Respaldo automático guardado.");
+        });
+      });
+    }).catch(function (e) {
+      console.error("No se pudo hacer el respaldo automático:", e);
+    });
+  }
+
+  function renderRespaldoEstado(necesitaPermiso) {
+    if (!respaldoEstadoEl) return;
+    var cfg = loadAutoBackupConfig();
+    respaldoFrecuenciaSelect.value = String(cfg.cadaDias);
+
+    var dias = daysSinceLastBackup();
+    var cuando = lastBackupDisplay();
+    var texto;
+    if (cuando === null) {
+      texto = "⚠️ Todavía no has hecho ningún respaldo.";
+      respaldoEstadoEl.className = "respaldo-estado aviso";
+    } else {
+      var hace = dias === 0 ? "hoy" : (dias === 1 ? "hace 1 día" : "hace " + dias + " días");
+      texto = "Último respaldo: " + hace + " (" + cuando + ").";
+      respaldoEstadoEl.className = "respaldo-estado" + (dias >= cfg.cadaDias ? " aviso" : " ok");
+    }
+    respaldoEstadoEl.textContent = texto;
+
+    respaldoAutoBtn.classList.toggle("hidden", cfg.activo);
+    respaldoAutoOffBtn.classList.toggle("hidden", !cfg.activo);
+
+    if (!soportaRespaldoAutomatico()) {
+      respaldoAutoHint.textContent = "En este navegador el respaldo automático no está disponible (funciona en computador con Chrome o Edge). " +
+        "Acá te avisamos cuándo toca y lo guardas con el botón de arriba.";
+    } else if (necesitaPermiso) {
+      respaldoAutoHint.textContent = "⚠️ El navegador pide volver a autorizar el archivo. Presiona \"Activar respaldo automático\" y elige el mismo archivo.";
+    } else if (cfg.activo) {
+      respaldoAutoHint.textContent = "Activado: cada " + cfg.cadaDias + " día(s) la app sobrescribe sola el archivo que elegiste, sin preguntarte nada.";
+    } else {
+      respaldoAutoHint.textContent = "Eliges un archivo una sola vez y desde ahí la app lo actualiza sola, sin volver a preguntarte.";
+    }
+  }
+
+  respaldoAutoBtn.addEventListener("click", activarRespaldoAutomatico);
+  respaldoAutoOffBtn.addEventListener("click", desactivarRespaldoAutomatico);
+  respaldoFrecuenciaSelect.addEventListener("change", function () {
+    var cfg = loadAutoBackupConfig();
+    cfg.cadaDias = Number(respaldoFrecuenciaSelect.value) || 3;
+    saveAutoBackupConfig(cfg);
+    renderRespaldoEstado();
+    renderAppAlerts();
   });
 

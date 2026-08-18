@@ -21,5 +21,7 @@
       setInvStore("nancy");
       renderPendingPhotos();
       renderAll();
+      renderRespaldoEstado();
+      intentarRespaldoAutomatico();
     });
 

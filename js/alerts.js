@@ -5,7 +5,6 @@
   // =========================================================
 
   var appAlertsEl = document.getElementById("app-alerts");
-  var BACKUP_REMINDER_DAYS = 7;
 
   function markBackupDone() {
     localStorage.setItem(LAST_BACKUP_KEY, String(Date.now()));
@@ -45,7 +44,8 @@
 
     // Aviso: respaldo atrasado
     var days = daysSinceLastBackup();
-    if (days === null || days >= BACKUP_REMINDER_DAYS) {
+    var cadaDias = loadAutoBackupConfig().cadaDias;
+    if (days === null || days >= cadaDias) {
       var backupAlert = document.createElement("div");
       backupAlert.className = "app-alert";
       var backupText = document.createElement("span");
