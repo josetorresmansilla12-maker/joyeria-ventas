@@ -97,20 +97,24 @@
   }
 
   // Comprobante de venta: se ofrece enviar por WhatsApp justo al terminar de registrar una venta nueva.
+  // En ventas a cuotas / con saldo pendiente no se incluye ningún monto, para no dejar el valor por escrito.
   function buildSaleReceiptMessage(sale) {
+    var isCuotas = (sale.saleType || "contado") === "cuotas";
     var lines = ["¡Hola " + sale.buyerName + "! 💎 Muchas gracias por tu compra:", ""];
     saleItems(sale).forEach(function (item) {
       lines.push(categoryEmoji(item) + " " + categoryLabel(item) + (item.modelo ? " - " + item.modelo : ""));
     });
     lines.push("");
-    if (sale.discountAmount > 0) {
-      lines.push("Subtotal: " + formatCurrency(sale.subtotal));
-      var discountLabel = sale.discountType === "percent" ? " (" + sale.discountValue + "%)" : "";
-      lines.push("🏷️ Descuento" + discountLabel + ": -" + formatCurrency(sale.discountAmount));
+    if (!isCuotas) {
+      if (sale.discountAmount > 0) {
+        lines.push("Subtotal: " + formatCurrency(sale.subtotal));
+        var discountLabel = sale.discountType === "percent" ? " (" + sale.discountValue + "%)" : "";
+        lines.push("🏷️ Descuento" + discountLabel + ": -" + formatCurrency(sale.discountAmount));
+      }
+      lines.push("💰 Total: " + formatCurrency(sale.saleValue));
     }
-    lines.push("💰 Total: " + formatCurrency(sale.saleValue));
-    lines.push("🧾 Tipo de venta: " + ((sale.saleType || "contado") === "cuotas" ? "En cuotas" : "Contado"));
-    if ((sale.saleType || "contado") === "cuotas") {
+    lines.push("🧾 Tipo de venta: " + (isCuotas ? "En cuotas" : "Contado"));
+    if (isCuotas) {
       lines.push("🔔 Cuando se acerque o llegue la fecha de pago, se enviará un mensaje automático por el mismo sistema.");
     }
     lines.push("");

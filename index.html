@@ -530,6 +530,8 @@
         <div class="reset-section">
           <button type="button" id="reset-libro-btn" class="btn btn-danger reset-libro-btn">⚠️ Cerrar libro y empezar nuevo</button>
           <p class="reset-hint">Descarga el respaldo automáticamente y borra el historial cerrado, dejando solo las deudas pendientes y el stock disponible.</p>
+          <button type="button" id="wipe-all-btn" class="btn btn-danger reset-libro-btn">🗑️ Eliminar todos los datos</button>
+          <p class="reset-hint">Borra ventas, abonos, inventario, deudas, fotos y papelera por completo. Descarga un respaldo de seguridad automáticamente antes de borrar.</p>
         </div>
       </section>
       </div>
@@ -761,6 +763,21 @@
       <div class="modal-actions">
         <button id="reset-confirm-cancel-btn" class="btn btn-secondary">Cancelar</button>
         <button id="reset-confirm-ok-btn" class="btn btn-danger">Cerrar libro y limpiar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmación eliminar todos los datos -->
+  <div id="wipe-all-confirm-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <h3 class="reset-confirm-title">🗑️ Eliminar todos los datos</h3>
+      <p>Esto borrará <strong>permanentemente</strong> todas las ventas, abonos, inventario, deudas de clientes, fotos y la papelera. No se puede deshacer.</p>
+      <p class="reset-confirm-hint">Se descargará un respaldo JSON automáticamente antes de borrar, por si necesitas recuperar algo después.</p>
+      <p>Para confirmar, escribe <strong>ELIMINAR</strong> abajo:</p>
+      <input type="text" id="wipe-all-confirm-input" class="wipe-all-confirm-input" autocomplete="off" placeholder="Escribe ELIMINAR">
+      <div class="modal-actions">
+        <button id="wipe-all-confirm-cancel-btn" class="btn btn-secondary">Cancelar</button>
+        <button id="wipe-all-confirm-ok-btn" class="btn btn-danger" disabled>Eliminar todo</button>
       </div>
     </div>
   </div>

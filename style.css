@@ -1721,6 +1721,29 @@ td.col-actions {
   color: var(--color-text-muted);
 }
 
+#wipe-all-btn {
+  margin-top: 20px;
+}
+
+.wipe-all-confirm-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font-size: 1rem;
+  font-family: inherit;
+  background: #fdf6f8;
+  color: var(--color-text);
+  margin: 6px 0 4px;
+}
+
+.wipe-all-confirm-input:focus {
+  outline: none;
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 3px rgba(184, 87, 122, 0.15);
+}
+
 .reset-confirm-title {
   margin: 0 0 12px;
   font-size: 1.1rem;

@@ -836,6 +836,12 @@
       modeloLine.className = "inv-linked-note";
       modeloLine.textContent = "Modelo: " + (item.modelo || item.jewelName || "—") + (item.inventoryId ? " · Del inventario" : "");
       tdName.appendChild(modeloLine);
+      if (items.length > 1) {
+        var itemValueLine = document.createElement("div");
+        itemValueLine.className = "inv-linked-note";
+        itemValueLine.textContent = "Valor: " + formatCurrency(item.saleValue);
+        tdName.appendChild(itemValueLine);
+      }
     });
     tr.appendChild(tdName);
 

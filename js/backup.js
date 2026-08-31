@@ -516,3 +516,56 @@
     renderAppAlerts();
   });
 
+  // =========================================================
+  // Eliminar todos los datos (borrado total, sin conservar nada)
+  // =========================================================
+
+  var wipeAllModal = document.getElementById("wipe-all-confirm-modal");
+  var wipeAllInput = document.getElementById("wipe-all-confirm-input");
+  var wipeAllOkBtn = document.getElementById("wipe-all-confirm-ok-btn");
+
+  function closeWipeAllModal() {
+    wipeAllModal.classList.add("hidden");
+    wipeAllInput.value = "";
+    wipeAllOkBtn.disabled = true;
+  }
+
+  document.getElementById("wipe-all-btn").addEventListener("click", function () {
+    wipeAllModal.classList.remove("hidden");
+    wipeAllInput.value = "";
+    wipeAllOkBtn.disabled = true;
+    wipeAllInput.focus();
+  });
+
+  wipeAllInput.addEventListener("input", function () {
+    wipeAllOkBtn.disabled = wipeAllInput.value.trim().toUpperCase() !== "ELIMINAR";
+  });
+
+  document.getElementById("wipe-all-confirm-cancel-btn").addEventListener("click", closeWipeAllModal);
+
+  wipeAllModal.addEventListener("click", function (e) {
+    if (e.target === wipeAllModal) closeWipeAllModal();
+  });
+
+  wipeAllOkBtn.addEventListener("click", function () {
+    if (wipeAllInput.value.trim().toUpperCase() !== "ELIMINAR") return;
+
+    var backup = {
+      ventas: loadVentas(),
+      abonos: loadAbonos(),
+      inventario: loadInventario(),
+      pendingPhotos: loadPendingPhotos(),
+      deudasCliente: loadDeudasCliente(),
+      papelera: loadPapelera(),
+      fotos: buildFotosMapForBackup(),
+      exportedAt: new Date().toISOString()
+    };
+    downloadFile("joyeria_respaldo_antes_de_borrar_todo_" + todayStamp() + "_" + nowTimeStamp() + ".json", JSON.stringify(backup, null, 2), "application/json");
+
+    localStorage.clear();
+    if (window.indexedDB) indexedDB.deleteDatabase(PHOTO_DB_NAME);
+
+    closeWipeAllModal();
+    window.location.reload();
+  });
+
