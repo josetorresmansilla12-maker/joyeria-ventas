@@ -332,6 +332,58 @@
     valueField.appendChild(valueInput);
     rowEl.appendChild(valueField);
 
+    // --- Foto del artículo (opcional, una por artículo) ---
+    var photoField = document.createElement("div");
+    photoField.className = "field item-photo-field";
+    var photoLabel = document.createElement("label");
+    photoLabel.textContent = "Foto del artículo ";
+    var photoHint = document.createElement("span");
+    photoHint.className = "label-hint";
+    photoHint.textContent = "(opcional)";
+    photoLabel.appendChild(photoHint);
+    photoField.appendChild(photoLabel);
+
+    var photoButtons = document.createElement("div");
+    photoButtons.className = "photo-buttons";
+
+    var captureLabel = document.createElement("label");
+    captureLabel.className = "btn btn-outline file-label";
+    captureLabel.textContent = "📷 Tomar foto";
+    var captureInput = document.createElement("input");
+    captureInput.type = "file";
+    captureInput.accept = "image/*";
+    captureInput.setAttribute("capture", "environment");
+    captureInput.className = "hidden item-photo-capture-input";
+    captureLabel.appendChild(captureInput);
+    photoButtons.appendChild(captureLabel);
+
+    var uploadLabel = document.createElement("label");
+    uploadLabel.className = "btn btn-outline file-label";
+    uploadLabel.textContent = "🖼️ Subir foto";
+    var uploadInput = document.createElement("input");
+    uploadInput.type = "file";
+    uploadInput.accept = "image/*";
+    uploadInput.className = "hidden item-photo-upload-input";
+    uploadLabel.appendChild(uploadInput);
+    photoButtons.appendChild(uploadLabel);
+    photoField.appendChild(photoButtons);
+
+    var photoPreviewWrap = document.createElement("div");
+    photoPreviewWrap.className = "photo-preview-wrap item-photo-preview-wrap hidden";
+    var photoPreviewImg = document.createElement("img");
+    photoPreviewImg.className = "photo-preview item-photo-preview";
+    photoPreviewImg.alt = "Vista previa del artículo";
+    photoPreviewWrap.appendChild(photoPreviewImg);
+    var removePhotoBtn = document.createElement("button");
+    removePhotoBtn.type = "button";
+    removePhotoBtn.className = "btn btn-secondary btn-small item-photo-remove-btn";
+    removePhotoBtn.textContent = "Quitar foto";
+    photoPreviewWrap.appendChild(removePhotoBtn);
+    photoField.appendChild(photoPreviewWrap);
+    rowEl.appendChild(photoField);
+
+    var photoPicker = createPhotoPickerScoped(rowEl);
+
     // --- Wire up the inventory picker on the scoped root ---
     var picker = createInventoryPickerScoped(rowEl,
       function (item) {
@@ -375,7 +427,8 @@
         modelo: modeloInput.value.trim(),
         saleValue: Number(valueInput.value) || 0,
         inventoryId: picker.getId(),
-        jewelName: modeloInput.value.trim()
+        jewelName: modeloInput.value.trim(),
+        photoId: photoPicker.getPhotoId()
       };
     }
 
@@ -385,6 +438,7 @@
       otherInput.value = categorySelect.value === "Otro" ? (item.categoryOther || "") : "";
       modeloInput.value = item.modelo || item.jewelName || "";
       valueInput.value = item.saleValue || "";
+      photoPicker.set(item.photoId || null);
       if (item.inventoryId) {
         picker.selectById(item.inventoryId);
       }
@@ -408,6 +462,7 @@
     return {
       el: rowEl,
       picker: picker,
+      photoPicker: photoPicker,
       getValues: getValues,
       loadValues: loadValues,
       markInvalid: markInvalid,
@@ -589,7 +644,7 @@
           purchaseValue: 0,
           saleValue: item.saleValue,
           stock: 1,
-          photoId: null,
+          photoId: item.photoId || null,
           soldUnits: [],
           priceHistory: [],
           createdAt: Date.now()
@@ -687,7 +742,8 @@
       });
       var wasNewSale = !editingSaleId;
       var savedSale = sales.find(function (s) { return s.id === savedId; });
-      salePhotoPicker.commit().then(renderAll);
+      var photoCommits = [salePhotoPicker.commit()].concat(saleItemRows.map(function (row) { return row.photoPicker.commit(); }));
+      Promise.all(photoCommits).then(renderAll);
       resetSaleForm();
       renderAll();
       if (wasNewSale && savedSale) offerSaleReceipt(savedSale);
@@ -841,6 +897,16 @@
         itemValueLine.className = "inv-linked-note";
         itemValueLine.textContent = "Valor: " + formatCurrency(item.saleValue);
         tdName.appendChild(itemValueLine);
+      }
+      if (item.photoId && photoCache[item.photoId]) {
+        var itemPhoto = document.createElement("img");
+        itemPhoto.src = photoCache[item.photoId];
+        itemPhoto.className = "item-thumb";
+        itemPhoto.alt = "Foto de " + categoryLabel(item);
+        itemPhoto.addEventListener("click", function () {
+          openLightbox(photoCache[item.photoId], categoryLabel(item) + (item.modelo ? " - " + item.modelo : ""));
+        });
+        tdName.appendChild(itemPhoto);
       }
     });
     tr.appendChild(tdName);

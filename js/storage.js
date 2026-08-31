@@ -104,6 +104,9 @@
         if (invItem && invItem.photoId) return invItem.photoId;
       }
     }
+    for (var j = 0; j < items.length; j++) {
+      if (items[j].photoId) return items[j].photoId;
+    }
     return null;
   }
 

@@ -77,9 +77,16 @@
   // (una foto de inventario puede quedar compartida con la venta que la vendió).
   function isPhotoIdStillReferenced(photoId) {
     if (!photoId) return false;
-    if (loadVentas().some(function (s) { return s.photoId === photoId; })) return true;
+    if (loadVentas().some(function (s) {
+      return s.photoId === photoId || saleItems(s).some(function (item) { return item.photoId === photoId; });
+    })) return true;
     if (loadInventario().some(function (i) { return i.photoId === photoId; })) return true;
-    if (loadPapelera().some(function (e) { return e.data && e.data.photoId === photoId; })) return true;
+    if (loadPapelera().some(function (e) {
+      if (!e.data) return false;
+      if (e.data.photoId === photoId) return true;
+      if (Array.isArray(e.data.items) && e.data.items.some(function (item) { return item.photoId === photoId; })) return true;
+      return false;
+    })) return true;
     if (loadPendingPhotos().some(function (p) { return p.photoId === photoId; })) return true;
     return false;
   }
@@ -92,7 +99,10 @@
 
   function collectPhotoIdsInUse() {
     var ids = {};
-    loadVentas().forEach(function (s) { if (s.photoId) ids[s.photoId] = true; });
+    loadVentas().forEach(function (s) {
+      if (s.photoId) ids[s.photoId] = true;
+      saleItems(s).forEach(function (item) { if (item.photoId) ids[item.photoId] = true; });
+    });
     loadInventario().forEach(function (i) { if (i.photoId) ids[i.photoId] = true; });
     loadPendingPhotos().forEach(function (p) { if (p.photoId) ids[p.photoId] = true; });
     return Object.keys(ids);
@@ -185,11 +195,33 @@
   // se llama a commit() — eso ocurre después de guardar el registro con
   // éxito, para no dejar fotos huérfanas si el usuario cancela el formulario.
   function createPhotoPicker(ids) {
-    var captureInput = document.getElementById(ids.capture);
-    var uploadInput = document.getElementById(ids.upload);
-    var wrap = document.getElementById(ids.wrap);
-    var preview = document.getElementById(ids.preview);
-    var removeBtn = document.getElementById(ids.remove);
+    return buildPhotoPicker({
+      capture: document.getElementById(ids.capture),
+      upload: document.getElementById(ids.upload),
+      wrap: document.getElementById(ids.wrap),
+      preview: document.getElementById(ids.preview),
+      remove: document.getElementById(ids.remove)
+    });
+  }
+
+  // Variante para filas creadas dinámicamente (venta con varios artículos):
+  // busca los elementos por clase dentro de la fila en vez de por id fijo.
+  function createPhotoPickerScoped(root) {
+    return buildPhotoPicker({
+      capture: root.querySelector(".item-photo-capture-input"),
+      upload: root.querySelector(".item-photo-upload-input"),
+      wrap: root.querySelector(".item-photo-preview-wrap"),
+      preview: root.querySelector(".item-photo-preview"),
+      remove: root.querySelector(".item-photo-remove-btn")
+    });
+  }
+
+  function buildPhotoPicker(els) {
+    var captureInput = els.capture;
+    var uploadInput = els.upload;
+    var wrap = els.wrap;
+    var preview = els.preview;
+    var removeBtn = els.remove;
     var currentPhotoId = null;
     var originalPhotoId = null;
     var pendingDataUrl = null;
