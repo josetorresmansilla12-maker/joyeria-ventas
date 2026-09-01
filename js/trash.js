@@ -203,7 +203,14 @@
       return e.id !== entryId;
     });
     savePapelera(trash);
-    if (entry && entry.data && entry.data.photoId) deletePhotoIfOrphaned(entry.data.photoId);
+    if (entry && entry.data) {
+      if (entry.data.photoId) deletePhotoIfOrphaned(entry.data.photoId);
+      if (Array.isArray(entry.data.items)) {
+        entry.data.items.forEach(function (item) {
+          itemPhotoIds(item).forEach(deletePhotoIfOrphaned);
+        });
+      }
+    }
     renderTrashModal();
     updateTrashCount();
   }
@@ -289,7 +296,16 @@
     var trash = loadPapelera();
     if (trash.length === 0) return;
     if (!confirm("¿Vaciar la papelera por completo? Se eliminarán " + trash.length + " registro(s) para siempre.")) return;
-    var photoIds = trash.map(function (e) { return e.data && e.data.photoId; }).filter(Boolean);
+    var photoIds = [];
+    trash.forEach(function (e) {
+      if (!e.data) return;
+      if (e.data.photoId) photoIds.push(e.data.photoId);
+      if (Array.isArray(e.data.items)) {
+        e.data.items.forEach(function (item) {
+          itemPhotoIds(item).forEach(function (id) { photoIds.push(id); });
+        });
+      }
+    });
     savePapelera([]);
     photoIds.forEach(deletePhotoIfOrphaned);
     renderTrashModal();

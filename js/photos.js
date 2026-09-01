@@ -78,13 +78,13 @@
   function isPhotoIdStillReferenced(photoId) {
     if (!photoId) return false;
     if (loadVentas().some(function (s) {
-      return s.photoId === photoId || saleItems(s).some(function (item) { return item.photoId === photoId; });
+      return s.photoId === photoId || saleItems(s).some(function (item) { return itemPhotoIds(item).indexOf(photoId) !== -1; });
     })) return true;
     if (loadInventario().some(function (i) { return i.photoId === photoId; })) return true;
     if (loadPapelera().some(function (e) {
       if (!e.data) return false;
       if (e.data.photoId === photoId) return true;
-      if (Array.isArray(e.data.items) && e.data.items.some(function (item) { return item.photoId === photoId; })) return true;
+      if (Array.isArray(e.data.items) && e.data.items.some(function (item) { return itemPhotoIds(item).indexOf(photoId) !== -1; })) return true;
       return false;
     })) return true;
     if (loadPendingPhotos().some(function (p) { return p.photoId === photoId; })) return true;
@@ -101,7 +101,7 @@
     var ids = {};
     loadVentas().forEach(function (s) {
       if (s.photoId) ids[s.photoId] = true;
-      saleItems(s).forEach(function (item) { if (item.photoId) ids[item.photoId] = true; });
+      saleItems(s).forEach(function (item) { itemPhotoIds(item).forEach(function (id) { ids[id] = true; }); });
     });
     loadInventario().forEach(function (i) { if (i.photoId) ids[i.photoId] = true; });
     loadPendingPhotos().forEach(function (p) { if (p.photoId) ids[p.photoId] = true; });
@@ -160,6 +160,36 @@
     if (e.target === photoLightbox) closeLightbox();
   });
 
+  // ---------- Galería de fotos de un artículo (cuando tiene más de una) ----------
+
+  var photoGalleryModal = document.getElementById("photo-gallery-modal");
+  var photoGalleryGrid = document.getElementById("photo-gallery-grid");
+  var photoGalleryCloseBtn = document.getElementById("photo-gallery-close-btn");
+
+  function openPhotoGallery(photoIds, label) {
+    photoGalleryGrid.innerHTML = "";
+    photoIds.forEach(function (id, i) {
+      var url = photoCache[id];
+      if (!url) return;
+      var img = document.createElement("img");
+      img.src = url;
+      img.className = "photo-gallery-thumb";
+      img.alt = (label || "joya") + " " + (i + 1);
+      img.addEventListener("click", function () {
+        photoGalleryModal.classList.add("hidden");
+        openLightbox(url, (label || "joya") + " " + (i + 1));
+      });
+      photoGalleryGrid.appendChild(img);
+    });
+    photoGalleryModal.classList.remove("hidden");
+  }
+  photoGalleryCloseBtn.addEventListener("click", function () {
+    photoGalleryModal.classList.add("hidden");
+  });
+  photoGalleryModal.addEventListener("click", function (e) {
+    if (e.target === photoGalleryModal) photoGalleryModal.classList.add("hidden");
+  });
+
   // ---------- Fotos: captura y compresión ----------
 
   function compressImage(file) {
@@ -204,16 +234,105 @@
     });
   }
 
-  // Variante para filas creadas dinámicamente (venta con varios artículos):
-  // busca los elementos por clase dentro de la fila en vez de por id fijo.
-  function createPhotoPickerScoped(root) {
-    return buildPhotoPicker({
+  // Variante de varias fotos para filas creadas dinámicamente (un artículo
+  // puede tener más de una foto): busca los elementos por clase dentro de la
+  // fila en vez de por id fijo, y en vez de reemplazar la foto al tomar otra,
+  // las va agregando a una tira de miniaturas.
+  function createMultiPhotoPickerScoped(root) {
+    return buildMultiPhotoPicker({
       capture: root.querySelector(".item-photo-capture-input"),
       upload: root.querySelector(".item-photo-upload-input"),
-      wrap: root.querySelector(".item-photo-preview-wrap"),
-      preview: root.querySelector(".item-photo-preview"),
-      remove: root.querySelector(".item-photo-remove-btn")
+      strip: root.querySelector(".item-photo-strip")
     });
+  }
+
+  function buildMultiPhotoPicker(els) {
+    var captureInput = els.capture;
+    var uploadInput = els.upload;
+    var stripEl = els.strip;
+    var photos = []; // [{ id, dataUrl, isNew }]
+    var originalIds = [];
+
+    function renderStrip() {
+      stripEl.innerHTML = "";
+      stripEl.classList.toggle("hidden", photos.length === 0);
+      photos.forEach(function (p) {
+        var chip = document.createElement("div");
+        chip.className = "item-photo-chip";
+        var img = document.createElement("img");
+        img.src = p.dataUrl;
+        img.className = "item-photo-chip-img";
+        img.alt = "Foto del artículo";
+        chip.appendChild(img);
+        var removeChipBtn = document.createElement("button");
+        removeChipBtn.type = "button";
+        removeChipBtn.className = "item-photo-chip-remove";
+        removeChipBtn.textContent = "×";
+        removeChipBtn.setAttribute("aria-label", "Quitar foto");
+        removeChipBtn.addEventListener("click", function () {
+          photos = photos.filter(function (x) { return x.id !== p.id; });
+          renderStrip();
+        });
+        chip.appendChild(removeChipBtn);
+        stripEl.appendChild(chip);
+      });
+    }
+
+    function set(photoIds) {
+      originalIds = (photoIds || []).slice();
+      photos = originalIds
+        .map(function (id) { return { id: id, dataUrl: photoCache[id] || null, isNew: false }; })
+        .filter(function (p) { return !!p.dataUrl; });
+      renderStrip();
+    }
+
+    function handle(file) {
+      if (!file) return;
+      compressImage(file)
+        .then(function (dataUrl) {
+          photos.push({ id: uid(), dataUrl: dataUrl, isNew: true });
+          renderStrip();
+        })
+        .catch(function () {
+          showToast("No se pudo procesar la foto.");
+        });
+    }
+
+    captureInput.addEventListener("change", function (e) {
+      handle(e.target.files[0]);
+      e.target.value = "";
+    });
+    uploadInput.addEventListener("change", function (e) {
+      handle(e.target.files[0]);
+      e.target.value = "";
+    });
+
+    return {
+      getPhotoIds: function () {
+        return photos.map(function (p) { return p.id; });
+      },
+      set: set,
+      // Persiste las fotos nuevas en IndexedDB y borra las que se hayan
+      // quitado (si nadie más las usa).
+      commit: function () {
+        var ops = [];
+        var currentIds = photos.map(function (p) { return p.id; });
+        photos.forEach(function (p) {
+          if (p.isNew) {
+            photoCache[p.id] = p.dataUrl;
+            ops.push(savePhotoToDb(p.id, p.dataUrl));
+          }
+        });
+        originalIds.forEach(function (oldId) {
+          if (currentIds.indexOf(oldId) === -1) {
+            ops.push(Promise.resolve().then(function () { deletePhotoIfOrphaned(oldId); }));
+          }
+        });
+        originalIds = currentIds;
+        photos.forEach(function (p) { p.isNew = false; });
+        return Promise.all(ops);
+      }
+    };
   }
 
   function buildPhotoPicker(els) {

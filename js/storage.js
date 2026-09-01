@@ -91,6 +91,15 @@
     return Array.isArray(sale.items) ? sale.items : [];
   }
 
+  // Un artículo puede tener varias fotos (photoIds); los registros viejos
+  // solo tenían una (photoId). Este helper unifica ambos formatos.
+  function itemPhotoIds(item) {
+    if (!item) return [];
+    if (Array.isArray(item.photoIds)) return item.photoIds;
+    if (item.photoId) return [item.photoId];
+    return [];
+  }
+
   // Las ventas vinculadas al inventario reutilizan la foto del artículo (por
   // id), en vez de duplicarla: se resuelve al dibujar, buscando el artículo.
   function resolveSalePhotoId(sale) {
@@ -105,7 +114,8 @@
       }
     }
     for (var j = 0; j < items.length; j++) {
-      if (items[j].photoId) return items[j].photoId;
+      var ids = itemPhotoIds(items[j]);
+      if (ids.length > 0) return ids[0];
     }
     return null;
   }

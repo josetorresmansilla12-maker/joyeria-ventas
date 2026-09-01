@@ -332,14 +332,14 @@
     valueField.appendChild(valueInput);
     rowEl.appendChild(valueField);
 
-    // --- Foto del artículo (opcional, una por artículo) ---
+    // --- Fotos del artículo (opcional, se pueden agregar varias) ---
     var photoField = document.createElement("div");
     photoField.className = "field item-photo-field";
     var photoLabel = document.createElement("label");
-    photoLabel.textContent = "Foto del artículo ";
+    photoLabel.textContent = "Fotos del artículo ";
     var photoHint = document.createElement("span");
     photoHint.className = "label-hint";
-    photoHint.textContent = "(opcional)";
+    photoHint.textContent = "(opcional, puedes agregar más de una)";
     photoLabel.appendChild(photoHint);
     photoField.appendChild(photoLabel);
 
@@ -368,21 +368,12 @@
     photoButtons.appendChild(uploadLabel);
     photoField.appendChild(photoButtons);
 
-    var photoPreviewWrap = document.createElement("div");
-    photoPreviewWrap.className = "photo-preview-wrap item-photo-preview-wrap hidden";
-    var photoPreviewImg = document.createElement("img");
-    photoPreviewImg.className = "photo-preview item-photo-preview";
-    photoPreviewImg.alt = "Vista previa del artículo";
-    photoPreviewWrap.appendChild(photoPreviewImg);
-    var removePhotoBtn = document.createElement("button");
-    removePhotoBtn.type = "button";
-    removePhotoBtn.className = "btn btn-secondary btn-small item-photo-remove-btn";
-    removePhotoBtn.textContent = "Quitar foto";
-    photoPreviewWrap.appendChild(removePhotoBtn);
-    photoField.appendChild(photoPreviewWrap);
+    var photoStrip = document.createElement("div");
+    photoStrip.className = "item-photo-strip hidden";
+    photoField.appendChild(photoStrip);
     rowEl.appendChild(photoField);
 
-    var photoPicker = createPhotoPickerScoped(rowEl);
+    var photoPicker = createMultiPhotoPickerScoped(rowEl);
 
     // --- Wire up the inventory picker on the scoped root ---
     var picker = createInventoryPickerScoped(rowEl,
@@ -428,7 +419,7 @@
         saleValue: Number(valueInput.value) || 0,
         inventoryId: picker.getId(),
         jewelName: modeloInput.value.trim(),
-        photoId: photoPicker.getPhotoId()
+        photoIds: photoPicker.getPhotoIds()
       };
     }
 
@@ -438,7 +429,7 @@
       otherInput.value = categorySelect.value === "Otro" ? (item.categoryOther || "") : "";
       modeloInput.value = item.modelo || item.jewelName || "";
       valueInput.value = item.saleValue || "";
-      photoPicker.set(item.photoId || null);
+      photoPicker.set(itemPhotoIds(item));
       if (item.inventoryId) {
         picker.selectById(item.inventoryId);
       }
@@ -644,7 +635,7 @@
           purchaseValue: 0,
           saleValue: item.saleValue,
           stock: 1,
-          photoId: item.photoId || null,
+          photoId: itemPhotoIds(item)[0] || null,
           soldUnits: [],
           priceHistory: [],
           createdAt: Date.now()
@@ -898,15 +889,32 @@
         itemValueLine.textContent = "Valor: " + formatCurrency(item.saleValue);
         tdName.appendChild(itemValueLine);
       }
-      if (item.photoId && photoCache[item.photoId]) {
+      var itemPhotoIdList = itemPhotoIds(item).filter(function (id) { return !!photoCache[id]; });
+      if (itemPhotoIdList.length > 0) {
+        var itemLabel = categoryLabel(item) + (item.modelo ? " - " + item.modelo : "");
+        var thumbWrap = document.createElement("div");
+        thumbWrap.className = "item-thumb-wrap";
         var itemPhoto = document.createElement("img");
-        itemPhoto.src = photoCache[item.photoId];
+        itemPhoto.src = photoCache[itemPhotoIdList[0]];
         itemPhoto.className = "item-thumb";
         itemPhoto.alt = "Foto de " + categoryLabel(item);
         itemPhoto.addEventListener("click", function () {
-          openLightbox(photoCache[item.photoId], categoryLabel(item) + (item.modelo ? " - " + item.modelo : ""));
+          if (itemPhotoIdList.length > 1) openPhotoGallery(itemPhotoIdList, itemLabel);
+          else openLightbox(photoCache[itemPhotoIdList[0]], itemLabel);
         });
-        tdName.appendChild(itemPhoto);
+        thumbWrap.appendChild(itemPhoto);
+        if (itemPhotoIdList.length > 1) {
+          var photoBadge = document.createElement("span");
+          photoBadge.className = "item-thumb-badge";
+          photoBadge.textContent = "+" + (itemPhotoIdList.length - 1);
+          photoBadge.title = itemPhotoIdList.length + " fotos";
+          photoBadge.addEventListener("click", function (e) {
+            e.stopPropagation();
+            openPhotoGallery(itemPhotoIdList, itemLabel);
+          });
+          thumbWrap.appendChild(photoBadge);
+        }
+        tdName.appendChild(thumbWrap);
       }
     });
     tr.appendChild(tdName);

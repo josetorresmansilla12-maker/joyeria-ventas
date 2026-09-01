@@ -160,15 +160,15 @@
             </select>
           </div>
 
-          <div class="field photo-field" id="sale-photo-field">
-            <label>Foto de la venta <span class="label-hint">(opcional)</span></label>
+          <div class="field photo-field sale-general-photo-field" id="sale-photo-field">
+            <label>📸 Foto general de la venta <span class="label-hint">(opcional — una sola foto para toda la venta, distinta de la foto de cada artículo)</span></label>
             <div class="photo-buttons">
               <label class="btn btn-outline file-label">
-                📷 Tomar foto
+                📷 Tomar foto de la venta
                 <input type="file" id="photo-capture-input" accept="image/*" capture="environment" class="hidden" />
               </label>
               <label class="btn btn-outline file-label">
-                🖼️ Subir foto
+                🖼️ Subir foto de la venta
                 <input type="file" id="photo-upload-input" accept="image/*" class="hidden" />
               </label>
             </div>
@@ -713,6 +713,16 @@
       <div class="lightbox-actions">
         <button type="button" id="photo-lightbox-download" class="btn btn-outline">📥 Descargar foto</button>
         <button type="button" id="photo-lightbox-close" class="btn btn-secondary">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="photo-gallery-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <h3 class="reset-confirm-title">Fotos del artículo</h3>
+      <div id="photo-gallery-grid" class="photo-gallery-grid"></div>
+      <div class="modal-actions">
+        <button type="button" id="photo-gallery-close-btn" class="btn btn-secondary">Cerrar</button>
       </div>
     </div>
   </div>
