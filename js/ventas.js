@@ -579,7 +579,7 @@
     fillBuyerPhoneFields(sale.buyerPhone || "");
     salePaymentMethodSelect.value = sale.paymentMethod || "";
     setSaleType(sale.saleType || "contado");
-    salePhotoPicker.set(sale.photoId || null);
+    salePhotoPicker.set(itemPhotoIds(sale));
 
     setDiscountType(sale.discountType || "none");
     discountPercentInput.value = sale.discountType === "percent" ? sale.discountValue : "";
@@ -684,7 +684,7 @@
         sales[idx].buyerName = buyerName;
         sales[idx].buyerPhone = buyerPhone;
         sales[idx].paymentMethod = salePaymentMethodSelect.value || "";
-        sales[idx].photoId = salePhotoPicker.getPhotoId();
+        sales[idx].photoIds = salePhotoPicker.getPhotoIds();
         sales[idx].lastEditedAt = Date.now();
         savedId = sales[idx].id;
       }
@@ -706,7 +706,7 @@
         buyerName: buyerName,
         buyerPhone: buyerPhone,
         paymentMethod: salePaymentMethodSelect.value || "",
-        photoId: salePhotoPicker.getPhotoId(),
+        photoIds: salePhotoPicker.getPhotoIds(),
         createdAt: Date.now()
       });
       var hasInv = items.some(function (i) { return !!i.inventoryId; });
@@ -850,18 +850,33 @@
     var tr = document.createElement("tr");
 
     var tdPhoto = document.createElement("td");
-    var photo = resolveSalePhoto(sale);
+    var salePhotoIds = resolveSalePhotoIds(sale).filter(function (id) { return !!photoCache[id]; });
     var items = saleItems(sale);
-    if (photo) {
+    if (salePhotoIds.length > 0) {
+      var mainLabel = items.length > 0 ? categoryLabel(items[0]) + (items[0].modelo ? " - " + items[0].modelo : "") : "venta";
+      var mainThumbWrap = document.createElement("div");
+      mainThumbWrap.className = "item-thumb-wrap";
       var img = document.createElement("img");
-      img.src = photo;
+      img.src = photoCache[salePhotoIds[0]];
       img.className = "thumb";
       img.alt = "Foto de la venta";
       img.addEventListener("click", function () {
-        var label = items.length > 0 ? categoryLabel(items[0]) + (items[0].modelo ? " - " + items[0].modelo : "") : "venta";
-        openLightbox(photo, label);
+        if (salePhotoIds.length > 1) openPhotoGallery(salePhotoIds, mainLabel);
+        else openLightbox(photoCache[salePhotoIds[0]], mainLabel);
       });
-      tdPhoto.appendChild(img);
+      mainThumbWrap.appendChild(img);
+      if (salePhotoIds.length > 1) {
+        var mainBadge = document.createElement("span");
+        mainBadge.className = "item-thumb-badge";
+        mainBadge.textContent = "+" + (salePhotoIds.length - 1);
+        mainBadge.title = salePhotoIds.length + " fotos";
+        mainBadge.addEventListener("click", function (e) {
+          e.stopPropagation();
+          openPhotoGallery(salePhotoIds, mainLabel);
+        });
+        mainThumbWrap.appendChild(mainBadge);
+      }
+      tdPhoto.appendChild(mainThumbWrap);
     } else {
       var placeholder = document.createElement("span");
       placeholder.className = "thumb-placeholder";

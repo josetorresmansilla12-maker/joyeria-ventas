@@ -102,22 +102,30 @@
 
   // Las ventas vinculadas al inventario reutilizan la foto del artículo (por
   // id), en vez de duplicarla: se resuelve al dibujar, buscando el artículo.
-  function resolveSalePhotoId(sale) {
-    if (sale.photoId) return sale.photoId;
+  // Devuelve TODAS las fotos disponibles para la miniatura de la venta (por
+  // ejemplo, la foto general de frente y de atrás).
+  function resolveSalePhotoIds(sale) {
+    var own = itemPhotoIds(sale);
+    if (own.length > 0) return own;
     var items = saleItems(sale);
     var inventario = null;
     for (var k = 0; k < items.length; k++) {
       if (items[k].inventoryId) {
         if (!inventario) inventario = loadInventario();
         var invItem = inventario.find(function (i) { return i.id === items[k].inventoryId; });
-        if (invItem && invItem.photoId) return invItem.photoId;
+        if (invItem && invItem.photoId) return [invItem.photoId];
       }
     }
     for (var j = 0; j < items.length; j++) {
       var ids = itemPhotoIds(items[j]);
-      if (ids.length > 0) return ids[0];
+      if (ids.length > 0) return ids;
     }
-    return null;
+    return [];
+  }
+
+  function resolveSalePhotoId(sale) {
+    var ids = resolveSalePhotoIds(sale);
+    return ids.length > 0 ? ids[0] : null;
   }
 
   function resolveSalePhoto(sale) {

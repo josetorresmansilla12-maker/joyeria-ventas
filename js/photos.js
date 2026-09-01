@@ -78,12 +78,12 @@
   function isPhotoIdStillReferenced(photoId) {
     if (!photoId) return false;
     if (loadVentas().some(function (s) {
-      return s.photoId === photoId || saleItems(s).some(function (item) { return itemPhotoIds(item).indexOf(photoId) !== -1; });
+      return itemPhotoIds(s).indexOf(photoId) !== -1 || saleItems(s).some(function (item) { return itemPhotoIds(item).indexOf(photoId) !== -1; });
     })) return true;
     if (loadInventario().some(function (i) { return i.photoId === photoId; })) return true;
     if (loadPapelera().some(function (e) {
       if (!e.data) return false;
-      if (e.data.photoId === photoId) return true;
+      if (itemPhotoIds(e.data).indexOf(photoId) !== -1) return true;
       if (Array.isArray(e.data.items) && e.data.items.some(function (item) { return itemPhotoIds(item).indexOf(photoId) !== -1; })) return true;
       return false;
     })) return true;
@@ -100,7 +100,7 @@
   function collectPhotoIdsInUse() {
     var ids = {};
     loadVentas().forEach(function (s) {
-      if (s.photoId) ids[s.photoId] = true;
+      itemPhotoIds(s).forEach(function (id) { ids[id] = true; });
       saleItems(s).forEach(function (item) { itemPhotoIds(item).forEach(function (id) { ids[id] = true; }); });
     });
     loadInventario().forEach(function (i) { if (i.photoId) ids[i.photoId] = true; });
@@ -231,6 +231,17 @@
       wrap: document.getElementById(ids.wrap),
       preview: document.getElementById(ids.preview),
       remove: document.getElementById(ids.remove)
+    });
+  }
+
+  // Variante de varias fotos con ids fijos (foto general de la venta, no
+  // vinculada a una fila dinámica): útil por ejemplo para foto de frente y
+  // de atrás del mismo artículo.
+  function createMultiPhotoPicker(ids) {
+    return buildMultiPhotoPicker({
+      capture: document.getElementById(ids.capture),
+      upload: document.getElementById(ids.upload),
+      strip: document.getElementById(ids.strip)
     });
   }
 
@@ -413,12 +424,10 @@
     };
   }
 
-  var salePhotoPicker = createPhotoPicker({
+  var salePhotoPicker = createMultiPhotoPicker({
     capture: "photo-capture-input",
     upload: "photo-upload-input",
-    wrap: "photo-preview-wrap",
-    preview: "photo-preview",
-    remove: "remove-photo-btn"
+    strip: "sale-photo-strip"
   });
 
   var invPhotoPicker = createPhotoPicker({

@@ -115,6 +115,9 @@
         function remapPhotoId(id) {
           return (id && photoIdRemap[id]) || id || null;
         }
+        function remapPhotoIdsArray(ids) {
+          return Array.isArray(ids) ? ids.map(remapPhotoId) : ids;
+        }
 
         // Los artículos se importan primero: las ventas apuntan a sus ids.
         var existingInventario = loadInventario();
@@ -145,8 +148,12 @@
           absorbLegacyPhotoField(item);
           migrateLegacySaleItems(item);
           item.photoId = remapPhotoId(item.photoId);
+          item.photoIds = remapPhotoIdsArray(item.photoIds);
           item.items.forEach(function (si) {
             if (si.inventoryId && invIdRemap[si.inventoryId]) si.inventoryId = invIdRemap[si.inventoryId];
+            absorbLegacyPhotoField(si);
+            si.photoId = remapPhotoId(si.photoId);
+            si.photoIds = remapPhotoIdsArray(si.photoIds);
           });
           existingVentaIds.add(item.id);
         });

@@ -78,10 +78,10 @@
           var ventasAll = loadVentas();
           var touched = false;
           ventasAll.forEach(function (s) {
-            if (!s.photoId) {
+            if (itemPhotoIds(s).length === 0) {
               var linked = saleItems(s).some(function (i) { return i.inventoryId === removedItem.id; });
               if (linked) {
-                s.photoId = removedItem.photoId;
+                s.photoIds = [removedItem.photoId];
                 touched = true;
               }
             }
@@ -204,7 +204,7 @@
     });
     savePapelera(trash);
     if (entry && entry.data) {
-      if (entry.data.photoId) deletePhotoIfOrphaned(entry.data.photoId);
+      itemPhotoIds(entry.data).forEach(deletePhotoIfOrphaned);
       if (Array.isArray(entry.data.items)) {
         entry.data.items.forEach(function (item) {
           itemPhotoIds(item).forEach(deletePhotoIfOrphaned);
@@ -299,7 +299,7 @@
     var photoIds = [];
     trash.forEach(function (e) {
       if (!e.data) return;
-      if (e.data.photoId) photoIds.push(e.data.photoId);
+      itemPhotoIds(e.data).forEach(function (id) { photoIds.push(id); });
       if (Array.isArray(e.data.items)) {
         e.data.items.forEach(function (item) {
           itemPhotoIds(item).forEach(function (id) { photoIds.push(id); });
